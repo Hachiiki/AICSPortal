@@ -12,8 +12,18 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   allowedDevOrigins: ["*.space-z.ai"],
-  async headers() {
+  async redirects() {
     return [
+      { source: "/aics-logo.svg", destination: "/aics-logo.png", permanent: true },
+      { source: "/assets/student-id/id-front-template.png", destination: "/assets/student-id/id-front-template.webp", permanent: true },
+    ]
+  },
+  async headers() {
+    const publicImageCache = [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=86400" }]
+    return [
+      { source: "/aics-logo.png", headers: publicImageCache },
+      { source: "/aics-campus.jpg", headers: publicImageCache },
+      { source: "/assets/student-id/:image(id-front-template\\.webp|photo-placeholder\\.svg)", headers: publicImageCache },
       {
         source: "/:path*",
         headers: [

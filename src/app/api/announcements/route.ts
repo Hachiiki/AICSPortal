@@ -1,3 +1,4 @@
+import { invalidateAdminStats } from '@/lib/admin-stats-cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
@@ -149,6 +150,7 @@ export async function DELETE(request: NextRequest) {
     }
     // Read markers reference the announcement by id; remove them so
     // the collection never accumulates orphans.
+    invalidateAdminStats()
     const readsCol = await getCollection('announcement_reads')
     await readsCol.deleteMany({ branch: actor.branch, announcementId: query.id })
     return NextResponse.json({ ok: true, message: 'Announcement deleted.' })

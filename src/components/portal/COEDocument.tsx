@@ -33,7 +33,7 @@ export function COEDocument({ student }: COEDocumentProps) {
         className="flex items-center gap-4 pb-4"
         style={{ borderBottom: `2px solid ${PALETTE.navy}` }}
       >
-        <img src="/aics-logo.svg" alt="" aria-hidden="true" className="w-16 h-16" />
+        <img src="/aics-logo.png" alt="" aria-hidden="true" className="w-16 h-16" />
         <div className="flex-1 text-center">
           <p className="text-[10px] uppercase tracking-widest" style={{ color: '#6b7280' }}>
             Republic of the Philippines

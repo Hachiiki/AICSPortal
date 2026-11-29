@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   Check,
+  ChevronLeft,
   ChevronRight,
   Landmark,
   Loader2,
@@ -24,6 +25,8 @@ import type { AdminPageProps } from './admin-props'
 //  tracker; POST posts payments against the assessment (own-branch
 //  writes only). Everything renders through the shared Modal.
 // ============================================================
+
+const PAGE_SIZE = 25
 
 interface EnrollmentStep {
   step: number
@@ -146,6 +149,7 @@ export function AdminEnrollmentPage({ student, onNavigate, onLogout, events, pro
   const [withoutRecords, setWithoutRecords] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [page, setPage] = useState(0)
 
   // Modal state: one of 'override' | 'payment' | 'view' at a time.
   const [overrideFor, setOverrideFor] = useState<EnrollmentRecord | null>(null)
@@ -194,6 +198,11 @@ export function AdminEnrollmentPage({ student, onNavigate, onLogout, events, pro
       unpaidCount: records.filter((r) => r.assessment.paymentStatus === 'unpaid').length,
     }
   }, [records])
+
+  const pageCount = Math.max(1, Math.ceil(records.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const firstRow = currentPage * PAGE_SIZE
+  const visibleRecords = records.slice(firstRow, firstRow + PAGE_SIZE)
 
   const openOverride = (r: EnrollmentRecord) => {
     setOverrideFor(r)
@@ -371,7 +380,7 @@ export function AdminEnrollmentPage({ student, onNavigate, onLogout, events, pro
                       </tr>
                     </thead>
                     <tbody role="rowgroup">
-                      {records.map((r) => (
+                      {visibleRecords.map((r) => (
                         <tr role="row" key={r._id} className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/60">
                           <td role="cell" className="admin-cell-title px-4 py-3">
                             <p className="font-medium text-slate-800">{r.student?.fullName ?? r.studentUsername}</p>
@@ -438,6 +447,19 @@ export function AdminEnrollmentPage({ student, onNavigate, onLogout, events, pro
                     </tbody>
                   </table>
                 </div>
+                {pageCount > 1 && (
+                  <nav aria-label="Enrollment pages" className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
+                    <p className="text-xs text-slate-600" role="status">{firstRow + 1}–{firstRow + visibleRecords.length} of {records.length}</p>
+                    <div className="flex items-center gap-1">
+                      <button type="button" aria-label="Previous enrollment page" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} className="grid size-11 place-items-center rounded-md text-link-strong hover:bg-slate-100 disabled:opacity-40">
+                        <ChevronLeft className="size-4" aria-hidden="true" />
+                      </button>
+                      <button type="button" aria-label="Next enrollment page" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)} className="grid size-11 place-items-center rounded-md text-link-strong hover:bg-slate-100 disabled:opacity-40">
+                        <ChevronRight className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </nav>
+                )}
               </div>
             )}
           </>

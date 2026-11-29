@@ -63,6 +63,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip immutable Next build output and the known static public files.
-  matcher: ['/((?!_next/static(?:/|$)|aics-logo\\.svg$|aics-campus\\.jpg$|robots\\.txt$|assets/student-id/(?:id-front-template\\.png|photo-placeholder\\.svg)$).*)'],
+  // Skip immutable Next build output and the known public assets and the liveness probe.
+  matcher: ['/((?!_next/static(?:/|$)|aics-logo\\.(?:png|svg)$|aics-campus\\.jpg$|healthz$|robots\\.txt$|assets/student-id/(?:id-front-template\\.(?:webp|png)|photo-placeholder\\.svg)$).*)'],
 }

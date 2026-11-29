@@ -1,3 +1,4 @@
+import { invalidateAdminStats } from '@/lib/admin-stats-cache'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
 import type { AuthzActor } from '@/lib/authz'
@@ -54,6 +55,7 @@ export async function createAnnouncement(fields: Fields, actor: AuthzActor, atta
     expiryDate: fields.expiryDate ?? null,
     ...(image ? { image } : {}),
   })
+  invalidateAdminStats()
   return Response.json({ ok: true, message: 'Announcement posted.', id: result.insertedId.toString() })
 }
 
@@ -75,5 +77,6 @@ export async function editAnnouncement(
     },
   )
   if (!result.matchedCount) throw new HttpError(404, 'Announcement not found.')
+  invalidateAdminStats()
   return Response.json({ ok: true, message: 'Announcement updated.' })
 }

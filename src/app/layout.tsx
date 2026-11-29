@@ -19,12 +19,14 @@ const geistSans = Geist({
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
+  preload: false,
   subsets: ["latin"],
 });
 
 // Roboto Condensed (700) for ID card display text (names, numbers, headings)
 const robotoCondensed = Roboto_Condensed({
   variable: "--font-id-display",
+  preload: false,
   subsets: ["latin"],
   weight: ["700"],
 });
@@ -32,6 +34,7 @@ const robotoCondensed = Roboto_Condensed({
 // Roboto (400, 500) for ID card body text (address)
 const roboto = Roboto({
   variable: "--font-id-body",
+  preload: false,
   subsets: ["latin"],
   weight: ["400", "500"],
 });
@@ -46,7 +49,7 @@ export const metadata: Metadata = {
   keywords: ["AICS", "Asian Institute of Computer Studies", "portal", "login", "student portal"],
   authors: [{ name: "Willard James Paluga" }],
   icons: {
-    icon: "/aics-logo.svg",
+    icon: "/aics-logo.png",
   },
 };
 

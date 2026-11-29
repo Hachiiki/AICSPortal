@@ -414,7 +414,7 @@ The project is deployed at aics-portal.vercel.app. To deploy your own:
 
 ### Self-hosted (Caddy)
 
-Set `PORTAL_HOST` to your public hostname in Caddy’s environment. Run the app on loopback with `npm run start -- --hostname 127.0.0.1` and set `TRUST_CADDY_PROXY=1` for the app when Caddy is its sole ingress. [Caddy](https://caddyserver.com/) terminates HTTPS and forwards to the fixed loopback upstream:
+Set `PORTAL_HOST` to your public hostname in Caddy’s environment. Run the app on loopback with `npm run start -- --hostname 127.0.0.1` and set `TRUST_CADDY_PROXY=1` for the app when Caddy is its sole ingress. [Caddy](https://caddyserver.com/) terminates HTTPS and defaults to `127.0.0.1:3000`. For multiple replicas, set `PORTAL_UPSTREAMS` in Caddy's environment to space-separated private addresses, such as `127.0.0.1:3000 127.0.0.1:3001`. Start each replica with the same build, MongoDB configuration, and auth secret. Caddy checks whether each process responds at `/healthz` and routes to the healthy replica with the fewest active requests. When upgrading an existing setup, start the Next.js build that includes `/healthz` before reloading this Caddyfile.
 
 ```bash
 caddy run

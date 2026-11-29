@@ -1,3 +1,5 @@
+import { unstable_cache } from 'next/cache'
+import { getMongoEnv } from '@/lib/env'
 import { ObjectId } from 'mongodb'
 import { getCollection } from './connection'
 import type { MongoStudent, MongoSubject, MongoCourse, MongoSession, MongoTask, MongoEvent, MongoProfessor, MongoEnrollment, MongoAnnouncement, Branch } from './types'
@@ -22,14 +24,24 @@ export async function getSubjectsForStudent(
   return col.find({ studentUsername, branch }).toArray()
 }
 
-export async function getCourses(branch: Branch): Promise<MongoCourse[]> {
-  const col = await getCollection<MongoCourse>('courses')
-  return col.find({ branch }).toArray()
-}
+const readBranchSchedule = unstable_cache(
+  async (_databaseName: string, branch: Branch): Promise<{ courses: MongoCourse[]; sessions: MongoSession[] }> => {
+    const [coursesCollection, sessionsCollection] = await Promise.all([
+      getCollection<MongoCourse>('courses'),
+      getCollection<MongoSession>('sessions'),
+    ])
+    const [courses, sessions] = await Promise.all([
+      coursesCollection.find({ branch }).toArray(),
+      sessionsCollection.find({ branch }).toArray(),
+    ])
+    return { courses, sessions }
+  },
+  ['branch-schedule'],
+  { revalidate: 60 },
+)
 
-export async function getSessions(branch: Branch): Promise<MongoSession[]> {
-  const col = await getCollection<MongoSession>('sessions')
-  return col.find({ branch }).toArray()
+export function getBranchSchedule(branch: Branch) {
+  return readBranchSchedule(getMongoEnv().dbName, branch)
 }
 
 // VISIBILITY RULE: Students only see tasks of the ACTIVE

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getStudentByUsername, getCourses, getSessions } from '@/lib/mongodb/queries'
+import { getStudentByUsername, getBranchSchedule } from '@/lib/mongodb/queries'
 import { getCollection } from '@/lib/mongodb/connection'
 import { requireCan, professorOwnership } from '@/lib/authz'
 import { HttpError } from '@/lib/http'
@@ -44,14 +44,6 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const faculty = await getStudentByUsername(username, actor.branch)
-    if (!faculty) {
-      return NextResponse.json(
-        { ok: false, error: 'Faculty member not found.' },
-        { status: 404 }
-      )
-    }
-
     // Subjects are student-scoped (one doc per student per subject).
     // A1 phase 3 (issue #72): the teaching-load match is the strict
     // ownership filter — username equality only — so a renamed or
@@ -59,18 +51,14 @@ export async function GET(request: NextRequest) {
     // roster, and unstamped rows are owned by no account. We query the
     // collection directly instead of going through `getSubjectsForStudent`
     // (which is filtered by studentUsername).
+    const faculty = await getStudentByUsername(username, actor.branch)
+    if (!faculty) {
+      return NextResponse.json({ ok: false, error: 'Faculty member not found.' }, { status: 404 })
+    }
     const subjectsCol = await getCollection('subjects')
-    const taughtSubjects = await subjectsCol
-      .find({
-        branch: faculty.branch,
-        ...professorOwnership(faculty.username),
-      })
-      .toArray()
-
-    // Courses + sessions are branch-scoped (used for the schedule grid).
-    const [courses, sessions] = await Promise.all([
-      getCourses(faculty.branch),
-      getSessions(faculty.branch),
+    const [taughtSubjects, { courses, sessions }] = await Promise.all([
+      subjectsCol.find({ branch: actor.branch, ...professorOwnership(username) }).toArray(),
+      getBranchSchedule(actor.branch),
     ])
 
     // Unique students enrolled in this faculty's subjects — we look them
