@@ -494,3 +494,11 @@ export function ProfessorsSkeleton() {
     </PortalShell>
   )
 }
+
+export function PortalSkeleton({ view }: { view: string }) {
+  if (view === 'academics') return <AcademicsSkeleton />
+  if (view === 'profile') return <ProfileSkeleton />
+  if (view === 'events') return <EventsSkeleton />
+  if (view === 'professors') return <ProfessorsSkeleton />
+  return <DashboardSkeleton />
+}

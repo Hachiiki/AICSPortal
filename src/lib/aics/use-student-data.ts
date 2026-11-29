@@ -10,74 +10,57 @@ import type { Course, Session } from '@/lib/schedule'
 // ============================================================
 
 interface StudentDataState {
+  username: string
+  retryKey: number
   student: Student | null
   courses: Course[]
   sessions: Session[]
-  loading: boolean
   error: string | null
 }
 
-export function useStudentData(username: string | null, retryKey = 0) {
-  const [state, setState] = useState<StudentDataState>({
-    student: null,
-    courses: [],
-    sessions: [],
-    loading: true,
-    error: null,
-  })
+const EMPTY_COURSES: Course[] = []
+const EMPTY_SESSIONS: Session[] = []
 
-  // Merge a partial update into the loaded student (e.g. photoUrl
-  // after an avatar upload). Deliberately NOT a refetch: a refetch
-  // flips `loading`, which unmounts the current page for a skeleton
-  // pass and would wipe any in-progress form state.
+export function useStudentData(username: string | null, retryKey = 0) {
+  const [state, setState] = useState<StudentDataState | null>(null)
+  const current = state?.username === username && state.retryKey === retryKey ? state : null
+
   const patchStudent = useCallback((patch: Partial<Student>) => {
-    setState((s) => (s.student ? { ...s, student: { ...s.student, ...patch } } : s))
+    setState((previous) => previous?.student
+      ? { ...previous, student: { ...previous.student, ...patch } }
+      : previous)
   }, [])
 
   useEffect(() => {
-    if (!username) {
-      setState({ student: null, courses: [], sessions: [], loading: false, error: null })
-      return
-    }
-
-    let cancelled = false
-
-    async function fetchStudent() {
+    if (!username) return
+    const controller = new AbortController()
+    const load = async () => {
       try {
-        setState((s) => ({ ...s, loading: true, error: null }))
-        const res = await fetch(`/api/student?username=${encodeURIComponent(username!)}`)
-        if (!res.ok) {
-          const data = await res.json()
-          throw new Error(data.error || 'Failed to fetch student data')
-        }
-        const data = await res.json()
-        if (cancelled) return
+        const response = await fetch(`/api/student?username=${encodeURIComponent(username)}`, { signal: controller.signal })
+        const data = await response.json()
+        if (controller.signal.aborted) return
+        if (!response.ok) throw new Error(data.error || 'Failed to fetch student data')
+        setState({ username, retryKey, student: data.student, courses: data.courses, sessions: data.sessions, error: null })
+      } catch (error) {
+        if (controller.signal.aborted) return
         setState({
-          student: data.student,
-          courses: data.courses,
-          sessions: data.sessions,
-          loading: false,
-          error: null,
-        })
-      } catch (err) {
-        if (cancelled) return
-        setState({
-          student: null,
-          courses: [],
-          sessions: [],
-          loading: false,
-          error: err instanceof Error ? err.message : 'An error occurred',
+          username, retryKey, student: null, courses: EMPTY_COURSES, sessions: EMPTY_SESSIONS,
+          error: error instanceof Error ? error.message : 'An error occurred',
         })
       }
     }
-
-    fetchStudent()
-    return () => {
-      cancelled = true
-    }
+    void load()
+    return () => controller.abort()
   }, [username, retryKey])
 
-  return { ...state, patchStudent }
+  return {
+    student: current?.student ?? null,
+    courses: current?.courses ?? EMPTY_COURSES,
+    sessions: current?.sessions ?? EMPTY_SESSIONS,
+    loading: Boolean(username && !current),
+    error: current?.error ?? null,
+    patchStudent,
+  }
 }
 
 // ============================================================
@@ -104,13 +87,13 @@ export async function requestPortalSignOut(send: typeof fetch = fetch) {
   }
 }
 
-export function useAuth() {
+export function useAuth(hasSessionCookie: boolean) {
   const [auth, setAuth] = useState<AuthState>({ username: null, branch: null, role: null })
-  // loading starts true on both server and first client render, so
-  // hydration matches; it flips false once the session check lands.
-  const [loading, setLoading] = useState(true)
+  // The server can render the login form immediately when there is no cookie.
+  const [loading, setLoading] = useState(hasSessionCookie)
 
   useEffect(() => {
+    if (!hasSessionCookie) return
     let cancelled = false
     async function checkSession() {
       try {
@@ -131,7 +114,7 @@ export function useAuth() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [hasSessionCookie])
 
   const login = useCallback(
     async (

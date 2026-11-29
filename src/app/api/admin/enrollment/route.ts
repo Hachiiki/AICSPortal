@@ -1,3 +1,4 @@
+import { invalidateAdminStats } from '@/lib/admin-stats-cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
@@ -239,6 +240,7 @@ export async function POST(request: NextRequest) {
         }
       )
       if (result.matchedCount === 1) {
+        invalidateAdminStats()
         return NextResponse.json({
           ok: true,
           message: `Payment posted. Remaining balance ${newBalance.toFixed(2)}.`,

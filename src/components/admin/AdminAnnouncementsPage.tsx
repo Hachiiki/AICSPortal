@@ -599,7 +599,7 @@ export function AdminAnnouncementsPage({ student, onNavigate, onLogout, events, 
               {editing?.image && !imageFile && (
                 <div className="flex items-center gap-3">
                   {!removeImage && (
-                    <img src={announcementImageUrl(editing._id)} alt={editing.image.alt} className="h-16 max-w-28 rounded-md object-contain" />
+                    <img src={announcementImageUrl(editing._id)} loading="lazy" decoding="async" alt={editing.image.alt} className="h-16 max-w-28 rounded-md object-contain" />
                   )}
                   <button type="button" disabled={saving} onClick={() => setRemoveImage(!removeImage)} className="min-h-11 text-sm font-medium text-link hover:underline">
                     {removeImage ? 'Keep current image' : 'Remove current image'}

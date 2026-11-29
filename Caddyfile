@@ -1,7 +1,20 @@
-# Run Next.js on 127.0.0.1:3000 with TRUST_CADDY_PROXY=1.
+# Start Next.js replicas with TRUST_CADDY_PROXY=1, the same build, and a shared database and auth secret.
+# Set PORTAL_UPSTREAMS to space-separated addresses for multiple replicas.
 # Set PORTAL_HOST to your public hostname to provision its TLS certificate.
 {$PORTAL_HOST:localhost} {
-	reverse_proxy 127.0.0.1:3000 {
+	encode zstd gzip
+	reverse_proxy {$PORTAL_UPSTREAMS:127.0.0.1:3000} {
+		lb_policy least_conn
+		lb_try_duration 2s
+		health_uri /healthz
+		health_interval 10s
+		health_timeout 2s
+		header_up -Accept-Encoding
 		header_up X-AICS-Client-IP {remote_host}
+		transport http {
+			dial_timeout 500ms
+			keepalive 4s
+			compression off
+		}
 	}
 }

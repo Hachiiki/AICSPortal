@@ -1,3 +1,4 @@
+import { invalidateAdminStats } from '@/lib/admin-stats-cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
@@ -136,6 +137,7 @@ export async function POST(request: NextRequest) {
       category,
     }
     const result = await col.insertOne(doc as any)
+    invalidateAdminStats()
     return NextResponse.json({ ok: true, message: 'Event created.', id: result.insertedId.toString() })
   } catch (err) {
     if (err instanceof HttpError) return errResponse(err)
@@ -188,6 +190,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Nothing to update.' }, { status: 400 })
     }
     await col.updateOne({ _id: idFilter, branch: actor.branch }, { $set: update })
+    invalidateAdminStats()
     return NextResponse.json({ ok: true, message: 'Event updated.' })
   } catch (err) {
     if (err instanceof HttpError) return errResponse(err)
@@ -218,6 +221,7 @@ export async function DELETE(request: NextRequest) {
     if (result.deletedCount === 0) {
       return NextResponse.json({ ok: false, error: 'Event not found.' }, { status: 404 })
     }
+    invalidateAdminStats()
     return NextResponse.json({ ok: true, message: 'Event deleted.' })
   } catch (err) {
     if (err instanceof HttpError) return errResponse(err)

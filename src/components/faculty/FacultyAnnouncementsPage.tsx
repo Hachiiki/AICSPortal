@@ -308,11 +308,12 @@ export function FacultyAnnouncementsPage({
             <>
               <div className={`space-y-3 transition-opacity ${sentPending ? 'opacity-50 pointer-events-none' : ''}`}>
                 {sent.groups.map((g) => {
-                  const expanded = expandedKeys.includes(g.key)
+                  const groupKey = JSON.stringify([g.key, g.title])
+                  const expanded = expandedKeys.includes(groupKey)
                   const subjectCodes = Array.from(new Set(g.sections.map((s) => s.subjectCode)))
                   const allRead = g.readCount >= g.total
                   return (
-                    <div key={g.key} className="faculty-card bg-surface rounded-xl border border-slate-200 shadow-sm px-5 py-4">
+                    <div key={groupKey} className="faculty-card bg-surface rounded-xl border border-slate-200 shadow-sm px-5 py-4">
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-sm font-semibold text-slate-900 min-w-0">{g.title}</p>
                         <div className="flex items-center gap-1 flex-shrink-0">
@@ -349,7 +350,7 @@ export function FacultyAnnouncementsPage({
                         </div>
                         <button
                           type="button"
-                          onClick={() => toggleExpanded(g.key)}
+                          onClick={() => toggleExpanded(groupKey)}
                           aria-expanded={expanded}
                           className="inline-flex items-center gap-1 text-[11px] font-semibold text-link-strong hover:underline flex-shrink-0"
                         >

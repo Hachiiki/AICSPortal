@@ -99,7 +99,7 @@ function PersonAvatar({ person }: { person: Person }) {
   return (
     <span className="w-8 h-8 rounded-full bg-[#153357] text-white flex items-center justify-center text-xs font-bold flex-shrink-0 overflow-hidden">
       {person.photoUrl ? (
-        <img src={person.photoUrl} alt="" className="w-full h-full object-cover" />
+        <img src={person.photoUrl} loading="lazy" decoding="async" alt="" className="w-full h-full object-cover" />
       ) : (
         getInitials(person.fullName)
       )}
@@ -115,6 +115,7 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all')
   const [branchFilter, setBranchFilter] = useState<'all' | string>('all')
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [page, setPage] = useState(0)
@@ -138,11 +139,20 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
     fetchPeople()
   }, [fetchPeople])
 
+  useEffect(() => {
+    if (query === debouncedQuery) return
+    const timeout = window.setTimeout(() => {
+      setDebouncedQuery(query)
+      setPage(0)
+    }, 180)
+    return () => window.clearTimeout(timeout)
+  }, [query, debouncedQuery])
+
   // Filter + sort the roster. Page resets whenever any filter or the
   // sort changes so the pager never points past the last page.
   const filtered = useMemo(() => {
     if (!data) return []
-    const q = query.trim().toLowerCase()
+    const q = debouncedQuery.trim().toLowerCase()
     const rows = data.people
       .filter((p) => (roleFilter === 'all' ? true : p.role === roleFilter))
       .filter((p) => (branchFilter === 'all' ? true : p.branch === branchFilter))
@@ -159,11 +169,7 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
       return sortDir === 'asc' ? cmp : -cmp
     })
     return rows
-  }, [data, roleFilter, branchFilter, query, sortKey, sortDir])
-
-  useEffect(() => {
-    setPage(0)
-  }, [roleFilter, branchFilter, query, sortKey, sortDir])
+  }, [data, roleFilter, branchFilter, debouncedQuery, sortKey, sortDir])
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, pageCount - 1)
@@ -172,6 +178,7 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
   const sortLabel = SORT_OPTIONS.find(option => option.value === sortOrder)?.label
 
   const toggleSort = (key: SortKey) => {
+    setPage(0)
     if (sortKey === key) {
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
     } else {
@@ -281,8 +288,9 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
           <button
             type="button"
             onClick={handleExportCsv}
+            disabled={query !== debouncedQuery}
             title="Downloads every account matching the current filters as a CSV spreadsheet"
-            className="px-3 py-2 rounded-lg border border-slate-200 bg-surface text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2"
+            className="px-3 py-2 rounded-lg border border-slate-200 bg-surface text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 disabled:opacity-50"
           >
             <Download className="w-4 h-4" /> Export CSV
           </button>
@@ -318,7 +326,7 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setRoleFilter(key as RoleFilter)}
+                  onClick={() => { setRoleFilter(key as RoleFilter); setPage(0) }}
                   aria-pressed={roleFilter === key}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                     roleFilter === key
@@ -356,7 +364,7 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
               <SelectMenu
                 aria-label="Filter by branch"
                 value={branchFilter}
-                onChange={setBranchFilter}
+                onChange={(branch) => { setBranchFilter(branch); setPage(0) }}
                 buttonClassName="w-auto"
                 options={[
                   { value: 'all', label: 'All branches' },
@@ -371,6 +379,7 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
                   const [key, direction] = sort.split(':') as [SortKey, SortDir]
                   setSortKey(key)
                   setSortDir(direction)
+                  setPage(0)
                 }}
                 options={SORT_OPTIONS}
               />

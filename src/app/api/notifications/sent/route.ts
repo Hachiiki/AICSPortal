@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { Collection } from 'mongodb'
 import { z } from 'zod'
 import { getCollection } from '@/lib/mongodb/connection'
 import { requireCan } from '@/lib/authz'
@@ -58,7 +59,6 @@ interface RecipientAcc {
 }
 
 interface GroupAcc {
-  key: string
   title: string
   body: string
   taskId: string | null
@@ -78,67 +78,39 @@ export async function GET(request: NextRequest) {
 
     // 30-day window baked into the query itself (requirement #3).
     const cutoff = new Date(Date.now() - NOTIFICATION_RETENTION_DAYS * 24 * 60 * 60 * 1000)
-    const col = await getCollection<MongoNotification>('notifications')
-    const docs = await col
-      .find(
-        { branch: actor.branch, fromUsername: actor.username, createdAt: { $gte: cutoff } },
-        {
-          projection: {
-            title: 1,
-            body: 1,
-            taskId: 1,
-            createdAt: 1,
-            studentUsername: 1,
-            sectionKey: 1,
-            subjectCode: 1,
-            read: 1,
-          },
-        }
-      )
-      .sort({ createdAt: -1 })
-      .toArray()
+    const col: Collection<MongoNotification> = await getCollection('notifications')
+    const filter = { branch: actor.branch, fromUsername: actor.username, createdAt: { $gte: cutoff } }
 
-    // ---- Collapse the fan-out into one group per send ----
-    // All docs of one POST share the exact same createdAt Date, so
-    // `epoch|title` is a faithful send identity (same-millisecond
-    // distinct sends are not a real-world case).
-    const groups = new Map<string, GroupAcc>()
-    for (const d of docs) {
-      const createdAt = d.createdAt instanceof Date ? d.createdAt : new Date(d.createdAt)
-      const key = `${createdAt.getTime()}|${d.title}`
-      let acc = groups.get(key)
-      if (!acc) {
-        acc = {
-          key: createdAt.toISOString(),
-          title: d.title,
-          body: d.body,
-          taskId: typeof d.taskId === 'string' ? d.taskId : null,
-          createdAt,
-          recipients: [],
-          readCount: 0,
-        }
-        groups.set(key, acc)
-      }
-      if (acc.taskId === null && typeof d.taskId === 'string') acc.taskId = d.taskId
-      if (d.read) acc.readCount += 1
-      acc.recipients.push({
-        username: d.studentUsername,
-        subjectCode: d.subjectCode,
-        sectionKey: d.sectionKey,
-        read: d.read === true,
-      })
-    }
-
-    // Docs arrived newest-first, so Map insertion order is already
-    // newest-first — but sort explicitly to not rely on that.
-    const all = Array.from(groups.values()).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-
-    const total = all.length
+    const pageGroups = await col.aggregate<GroupAcc & { total: number; page: number }>([
+      { $match: filter },
+      { $group: {
+        _id: { createdAt: '$createdAt', title: '$title' },
+        body: { $first: '$body' },
+        taskId: { $max: { $cond: [{ $eq: [{ $type: '$taskId' }, 'string'] }, '$taskId', null] } },
+        readCount: { $sum: { $cond: ['$read', 1, 0] } },
+        recipients: { $push: {
+          username: '$studentUsername', subjectCode: '$subjectCode', sectionKey: '$sectionKey',
+          read: { $eq: ['$read', true] },
+        } },
+      } },
+      { $setWindowFields: {
+        sortBy: { '_id.createdAt': -1, '_id.title': 1 },
+        output: {
+          rank: { $sum: 1, window: { documents: ['unbounded', 'current'] } },
+          total: { $count: {}, window: { documents: ['unbounded', 'unbounded'] } },
+        },
+      } },
+      { $set: { page: { $min: [page, { $ceil: { $divide: ['$total', pageSize] } }] } } },
+      { $match: { $expr: { $eq: [{ $ceil: { $divide: ['$rank', pageSize] } }, '$page'] } } },
+      { $sort: { rank: 1 } },
+      { $project: {
+        _id: 0, createdAt: '$_id.createdAt', title: '$_id.title', body: 1, taskId: 1, recipients: 1,
+        readCount: 1, total: 1, page: 1,
+      } },
+    ], { allowDiskUse: true }).toArray()
+    const total = pageGroups[0]?.total ?? 0
     const totalPages = Math.max(1, Math.ceil(total / pageSize))
-    // Clamp: an expired/deleted send can shrink totalPages under the
-    // requested page — serve the last page instead of an empty one.
-    const safePage = Math.min(page, totalPages)
-    const pageGroups = total === 0 ? [] : all.slice((safePage - 1) * pageSize, safePage * pageSize)
+    const safePage = pageGroups[0]?.page ?? 1
 
     // ---- Resolve recipient names/sections for just this page ----
     // One $in lookup instead of per-recipient queries; students whose
@@ -147,7 +119,7 @@ export async function GET(request: NextRequest) {
     const studentsCol = await getCollection('students')
     const studentDocs = usernames.length
       ? await studentsCol
-          .find({ username: { $in: usernames } }, { projection: { username: 1, fullName: 1, section: 1 } })
+          .find({ branch: actor.branch, username: { $in: usernames } }, { projection: { username: 1, fullName: 1, section: 1 } })
           .toArray()
       : []
     const studentInfo = new Map<string, { fullName: string; section: string }>()
@@ -187,7 +159,7 @@ export async function GET(request: NextRequest) {
       }))
       sections.sort((a, b) => b.count - a.count || a.subjectCode.localeCompare(b.subjectCode))
       return {
-        key: g.key,
+        key: g.createdAt.toISOString(),
         title: g.title,
         body: g.body,
         createdAt: g.createdAt.toISOString(),

@@ -109,7 +109,7 @@ export function LoginView({ onLogin, onDemoLogin }: LoginViewProps) {
         <div className="relative mx-auto flex w-full max-w-[30rem] flex-col gap-4 px-5 pb-8 pt-[max(1.25rem,env(safe-area-inset-top))] pr-16 text-white lg:hidden [@media(max-height:500px)]:min-h-[74px] [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-center [@media(max-height:500px)]:gap-2.5 [@media(max-height:500px)]:py-2.5">
           <motion.div className="flex min-w-0 items-center gap-2.5"
             initial={animate ? { opacity: 0.65, y: -6 } : false} animate={{ opacity: 1, y: 0 }} transition={HERO_SPRING}>
-            <img src="/aics-logo.svg" alt="" aria-hidden="true" className="size-9 shrink-0" />
+            <img src="/aics-logo.png" alt="" aria-hidden="true" className="size-9 shrink-0" />
             <p className="max-w-40 text-xs font-medium leading-snug text-white/90 [@media(max-height:500px)]:sr-only">Asian Institute of Computer Studies</p>
           </motion.div>
           <motion.p className="max-w-72 text-[1.75rem] font-bold leading-none tracking-tight [overflow-wrap:anywhere] [@media(max-height:500px)]:text-base [@media(max-height:500px)]:leading-tight"
@@ -121,7 +121,7 @@ export function LoginView({ onLogin, onDemoLogin }: LoginViewProps) {
         {/* Top brand row — logo + institution name */}
         <div className="hidden lg:flex absolute top-0 left-0 right-0 px-6 sm:px-10 lg:px-14 py-7 items-center gap-4 text-white">
           <img
-            src="/aics-logo.svg"
+            src="/aics-logo.png"
             alt=""
             aria-hidden="true"
             className="flex-shrink-0 w-20 h-20 sm:w-24 sm:h-24 object-contain"

@@ -13,6 +13,7 @@ import {
   Check,
   UserRound,
 } from 'lucide-react'
+import { useMounted } from '@/lib/aics/use-mounted'
 import { useAnimationPreferences } from '@/components/AnimationPreferences'
 import { T, SHOW_DEMO_LOGIN } from './login-tokens'
 
@@ -98,6 +99,8 @@ export function CredentialsForm({ onLogin, onDemoLogin }: CredentialsFormProps) 
     }
   }, [onDemoLogin])
 
+  const mounted = useMounted()
+
   return (
     <motion.form
       key="cred"
@@ -105,6 +108,7 @@ export function CredentialsForm({ onLogin, onDemoLogin }: CredentialsFormProps) 
       animate={{ opacity: 1, y: 0 }}
       exit={animate ? { opacity: 0, y: 3 } : { opacity: 0 }}
       transition={animate ? FORM_SPRING : { duration: 0 }}
+      inert={!mounted}
       onSubmit={handleCredentialSubmit}
       className="space-y-3.5 max-lg:[@media(max-height:500px)]:space-y-1.5 lg:space-y-4"
     >
