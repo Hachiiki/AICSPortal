@@ -24,7 +24,7 @@
 // Runbook-tested via scripts/verify-authz.sh; no unit tests by plan P3.
 
 import { getCollection } from '@/lib/mongodb/connection'
-import type { GradePeriodStatus } from '@/lib/mongodb/types'
+import type { GradePeriodStatus, MongoSubject } from '@/lib/mongodb/types'
 import type { AuthzContext } from './context'
 import { professorOwnership } from './scopes'
 import type { TermKey } from './types'
@@ -39,6 +39,19 @@ export interface GradeRowState {
     prelim: GradePeriodStatus
     midterm: GradePeriodStatus
     finals: GradePeriodStatus
+  }
+}
+
+export function gradeRowStateFromDoc(doc: Pick<MongoSubject, 'professorUsername' | 'professor' | 'branch' | 'prelimStatus' | 'midtermStatus' | 'finalsStatus'>): GradeRowState {
+  return {
+    professorUsername: typeof doc.professorUsername === 'string' ? doc.professorUsername : '',
+    professor: typeof doc.professor === 'string' ? doc.professor : '',
+    branch: typeof doc.branch === 'string' ? doc.branch : '',
+    statuses: {
+      prelim: doc.prelimStatus ?? '',
+      midterm: doc.midtermStatus ?? '',
+      finals: doc.finalsStatus ?? '',
+    },
   }
 }
 
@@ -175,17 +188,7 @@ export function createRelations(ctx: AuthzContext): Relations {
               finalsStatus: 1,
             },
           })
-          if (!doc) return null
-          return {
-            professorUsername: typeof doc.professorUsername === 'string' ? doc.professorUsername : '',
-            professor: typeof doc.professor === 'string' ? doc.professor : '',
-            branch: typeof doc.branch === 'string' ? doc.branch : '',
-            statuses: {
-              prelim: (doc.prelimStatus ?? '') as GradePeriodStatus,
-              midterm: (doc.midtermStatus ?? '') as GradePeriodStatus,
-              finals: (doc.finalsStatus ?? '') as GradePeriodStatus,
-            },
-          }
+          return doc ? gradeRowStateFromDoc(doc) : null
         }
       )
     },

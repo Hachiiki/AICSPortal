@@ -1,3 +1,4 @@
+import { invalidateAdminStats } from '@/lib/admin-stats-cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { ObjectId } from 'mongodb'
 import { z } from 'zod'
@@ -48,6 +49,7 @@ export async function POST(request: NextRequest) {
     // Read markers reference announcements by id string; remove them
     // for everything deleted so nothing dangles (single DELETE does
     // the same per id).
+    invalidateAdminStats()
     const readsCol = await getCollection('announcement_reads')
     await readsCol.deleteMany({ branch: actor.branch, announcementId: { $in: ids } })
 

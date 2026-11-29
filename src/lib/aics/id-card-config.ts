@@ -48,7 +48,7 @@ export interface FieldBox {
 
 // ------------------------------------------------------------
 //  Field positions — derived from pixel analysis of
-//  id-front-template.png (1024×1536)
+//  id-front-template.webp (1024×1536)
 //
 //  Template layout:
 //    y=0–43%   : White header (logo, school name, tagline)

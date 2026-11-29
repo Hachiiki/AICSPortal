@@ -1,3 +1,4 @@
+import { invalidateAdminStats } from '@/lib/admin-stats-cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getCollection } from '@/lib/mongodb/connection'
@@ -164,6 +165,7 @@ export async function POST(request: NextRequest) {
       }
     })
     const result = writes.length ? await subjects.bulkWrite(writes, { ordered: false }) : { modifiedCount: 0 }
+    if (result.modifiedCount) invalidateAdminStats()
 
     // The transition and pending event are one document write. Retry the
     // export to grade_audits even when this request has no new transitions.
@@ -185,6 +187,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof HttpError) return errResponse(err)
     console.error('Grade release error.')
+    invalidateAdminStats()
     return NextResponse.json({ ok: false, error: 'Failed to complete the grade release. Reload to check the latest grades before retrying.' }, { status: 500 })
   }
 }

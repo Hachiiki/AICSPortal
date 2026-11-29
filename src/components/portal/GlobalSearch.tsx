@@ -303,6 +303,7 @@ function searchIndex(index: SearchItem[], query: string): SearchItem[] {
 export function GlobalSearch({ student, events, professors, tasks, facultyData, taskGroups, onNavigate, surface = 'inline', onSelect, onEscape }: GlobalSearchProps) {
   const { navigate } = usePortalRoute()
   const [query, setQuery] = useState('')
+  const [hasSearched, setHasSearched] = useState(false)
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -314,8 +315,8 @@ export function GlobalSearch({ student, events, professors, tasks, facultyData, 
   const roleLinks = useMemo(() => quickLinksFor(student.role), [student.role])
 
   const index = useMemo(
-    () => buildIndex(student, events, professors, tasks, facultyData, taskGroups),
-    [student, events, professors, tasks, facultyData, taskGroups],
+    () => hasSearched ? buildIndex(student, events, professors, tasks, facultyData, taskGroups) : [],
+    [hasSearched, student, events, professors, tasks, facultyData, taskGroups],
   )
 
   // Empty query → quick links; otherwise filter the full index.
@@ -426,6 +427,7 @@ export function GlobalSearch({ student, events, professors, tasks, facultyData, 
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
+            if (e.target.value.trim()) setHasSearched(true)
             setActiveIndex(0)
             setOpen(true)
           }}

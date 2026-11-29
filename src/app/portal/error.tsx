@@ -1,5 +1,7 @@
 'use client'
 
+import { isChunkLoadError } from '@/lib/aics/chunk-load-error'
+
 import { useEffect } from 'react'
 import { AlertTriangle, RotateCcw, LogOut } from 'lucide-react'
 
@@ -41,7 +43,7 @@ export default function PortalError({
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
           <button
             type="button"
-            onClick={reset}
+            onClick={() => isChunkLoadError(error) ? window.location.reload() : reset()}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 dark:hover:bg-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
           >
             <RotateCcw className="h-4 w-4" aria-hidden />
