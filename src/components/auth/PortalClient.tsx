@@ -56,7 +56,6 @@ export default function PortalClient({ hasSessionCookie }: { hasSessionCookie: b
   const [workspaceReady, setWorkspaceReady] = useState(false)
   const handleWorkspaceReady = useCallback(() => setWorkspaceReady(true), [])
   const [redirectBranch, setRedirectBranch] = useState<string>('')
-  const [redirectRole, setRedirectRole] = useState<string>('')
 
   // Post-login transition — the production two-stage flow. The
   // portal mounts underneath the overlay, so its initial data fetch
@@ -191,7 +190,6 @@ export default function PortalClient({ hasSessionCookie }: { hasSessionCookie: b
       const result = await login(user, pass, remember)
       if (result.ok && result.branch) {
         setRedirectBranch(result.branch)
-        setRedirectRole(result.role || 'student')
         setAssembleReveal(false)
         setRedirecting(true)
         setOnboardingReady(false)
@@ -207,7 +205,6 @@ export default function PortalClient({ hasSessionCookie }: { hasSessionCookie: b
       const result = await loginDemo()
       if (result.ok && result.branch) {
         setRedirectBranch(result.branch)
-        setRedirectRole(result.role || 'student')
         setAssembleReveal(false)
         setRedirecting(true)
         setOnboardingReady(false)
@@ -218,11 +215,10 @@ export default function PortalClient({ hasSessionCookie }: { hasSessionCookie: b
   )
 
   const handleRedirectComplete = useCallback(() => {
+    // The route guard already opened the dashboard. The workspace can
+    // accept navigation before the entrance animation finishes.
     setRedirecting(false)
-    if (redirectBranch && username) {
-      navigate({ view: 'dashboard', branch: redirectBranch, username, role: (redirectRole || 'student') as PortalRole })
-    }
-  }, [redirectBranch, redirectRole, username, navigate])
+  }, [])
 
   const signOutInFlight = useRef(false)
   const handleLogout = useCallback(async () => {
