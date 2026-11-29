@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   lint-typecheck:
-    name: Lint, typecheck, and build
+    # Keep this name aligned with the required check on main.
+    name: Lint + Typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
