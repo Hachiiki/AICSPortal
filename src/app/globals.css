@@ -389,6 +389,25 @@ html[data-animation-mode="reduced"] :is(.student-more-popover[data-state="open"]
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  html[data-animation-mode="full"] [data-onboarding-scrim] {
+    animation: portal-soft-fade 240ms ease-out backwards;
+  }
+
+  html[data-animation-mode="full"] [data-onboarding-panel="welcome"] {
+    animation: student-welcome-arrive 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  html[data-animation-mode="full"] [data-onboarding-panel="tour"] {
+    animation: portal-soft-fade 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@keyframes student-welcome-arrive {
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
   .student-more-popover[data-state="open"] {
     animation: student-more-in 310ms both;
   }

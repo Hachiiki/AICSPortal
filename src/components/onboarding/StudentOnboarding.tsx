@@ -29,7 +29,7 @@ export function StudentOnboardingProvider({ student, enabled, children }: { stud
   const client = useMemo(() => new StudentOnboardingClient(), [student?.username, student?.branch])
   const state = useSyncExternalStore(client.subscribe, client.getSnapshot, client.getSnapshot)
   const [welcome, setWelcome] = useState(false)
-  const [running, setRunning] = useState<'overview' | 'tasks' | null>(null)
+  const [running, setRunning] = useState<'welcome-overview' | 'overview' | 'tasks' | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const offered = useRef(false)
   const trigger = useRef<HTMLElement | null>(null)
@@ -67,8 +67,8 @@ export function StudentOnboardingProvider({ student, enabled, children }: { stud
     setWelcome(false)
     setAnnouncement('')
     void client.update({}, { welcomeSeen: true })
-    setRunning('overview')
-  }, [client, running])
+    setRunning(welcome ? 'welcome-overview' : 'overview')
+  }, [client, running, welcome])
   const startTasks = useCallback((element: HTMLElement) => {
     if (running || welcome || !student) return
     trigger.current = element
@@ -116,8 +116,9 @@ export function StudentOnboardingProvider({ student, enabled, children }: { stud
   return <Context.Provider value={journey}>
     {children}
     <p className="sr-only" role="status" aria-live="polite">{announcement || (tourUpdate.pending ? 'A student tour update is available in Help & Support.' : '')}</p>
-    {active && welcome && !running && <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/40 p-4">
-      <DialogPanel onClose={closeWelcome} aria-labelledby="student-welcome-title" className="relative w-full max-w-md max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-5 sm:p-6 text-ink shadow-xl">
+    {active && welcome && !running && <div className="fixed inset-0 z-50 grid place-items-center p-4">
+      <div className="absolute inset-0 bg-scrim/40" data-onboarding-scrim="" aria-hidden="true" />
+      <DialogPanel onClose={closeWelcome} aria-labelledby="student-welcome-title" data-onboarding-panel="welcome" className="relative w-full max-w-md max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface p-5 sm:p-6 text-ink shadow-xl">
         <Button variant="ghost" size="icon" className="absolute right-3 top-3 size-11" aria-label="Close welcome" onClick={closeWelcome}><X aria-hidden /></Button>
         <Compass className="mb-4 size-8 text-link" aria-hidden />
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-fg">Your student portal</p>
@@ -130,7 +131,13 @@ export function StudentOnboardingProvider({ student, enabled, children }: { stud
         <p className="mt-4 text-xs text-muted-fg">Use Next and Back to move through the tour, then Finish on the last step. Skip or press Escape anytime. Replay later from Help &amp; Support.</p>
       </DialogPanel>
     </div>}
-    {active && running && <TourOverlay key={running} steps={running === 'tasks' ? TASKS_TOUR_STEPS : STUDENT_TOUR_STEPS} onFinish={finish} onNavigate={running === 'overview' ? navigateView : undefined} />}
+    {active && running && <TourOverlay
+      key={running}
+      steps={running === 'tasks' ? TASKS_TOUR_STEPS : STUDENT_TOUR_STEPS}
+      onFinish={finish}
+      onNavigate={running === 'tasks' ? undefined : navigateView}
+      fromWelcome={running === 'welcome-overview'}
+    />}
   </Context.Provider>
 }
 
