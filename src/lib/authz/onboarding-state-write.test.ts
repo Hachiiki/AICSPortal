@@ -21,6 +21,8 @@
 // explicit convention decision, like every non-production suite).
 
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import 'next/dist/server/node-environment-baseline'
+import { ObjectId } from 'mongodb'
 import { NextRequest } from 'next/server'
 import type { SessionClaims } from '@/lib/session'
 
@@ -34,6 +36,7 @@ const claims: SessionClaims = {
 }
 
 const baseActor = {
+  _id: new ObjectId(),
   username: 'juan.santos',
   role: 'student',
   branch: 'commonwealth',
@@ -42,11 +45,13 @@ const baseActor = {
   semester: '1st Sem',
   yearLevel: '2nd Year',
   section: 'CS-2A',
+  password: '',
 }
 
 const state = {
   actor: { ...baseActor },
   session: 'ok' as 'ok' | 'none',
+  sessionRole: claims.role,
   doc: null as Record<string, unknown> | null,
   readFails: false,
   writeFails: false,
@@ -95,7 +100,7 @@ function fakeOnboardingStates() {
 // ---- the two server seams --------------------------------------------
 
 mock.module('@/lib/session-auth', () => ({
-  getAuthedSession: async () => (state.session === 'ok' ? { ...claims } : null),
+  getAuthedSession: async () => (state.session === 'ok' ? { ...claims, role: state.sessionRole } : null),
 }))
 
 mock.module('@/lib/mongodb/connection', () => ({
@@ -207,6 +212,7 @@ describe('onboarding display preferences', () => {
   it('rejects acknowledgments for future releases and never changes another role release', async () => {
     expect((await callPatch({ updates: {}, preferences: { tourNoticeReadVersion: 999 } })).status).toBe(400)
     state.actor.role = 'faculty'
+    state.sessionRole = 'faculty'
     expect((await callPatch({ updates: {}, preferences: { tourNoticeReadVersion: 2 } })).status).toBe(400)
     expect(state.updateOneCalls).toHaveLength(0)
   })
@@ -215,6 +221,7 @@ describe('onboarding display preferences', () => {
 beforeEach(() => {
   state.actor = { ...baseActor }
   state.session = 'ok'
+  state.sessionRole = claims.role
   state.doc = null
   state.readFails = false
   state.writeFails = false
@@ -225,7 +232,7 @@ beforeEach(() => {
 
 describe('password onboarding after session revocation', () => {
   async function change() {
-    state.actor = { ...baseActor, password: await hashPassword('old-test-password') } as typeof state.actor
+    state.actor.password = await hashPassword('old-test-password')
     return changePassword(new NextRequest('http://localhost/api/auth/change-password?username=juan.santos', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ currentPassword: 'old-test-password', newPassword: 'new-test-password' }),
     }))
@@ -234,8 +241,14 @@ describe('password onboarding after session revocation', () => {
     const res = await change()
     expect(res.status).toBe(200)
     expect((await res.json()).onboardingPersisted).toBe(true)
-    expect(state.passwordUpdates[0].filter).toEqual({ username: 'juan.santos', branch: 'commonwealth' })
-    expect(state.passwordUpdates[0].update.$inc).toEqual({ tokenVersion: 1 })
+    expect(state.passwordUpdates[0].filter).toEqual({
+      _id: baseActor._id,
+      username: 'juan.santos',
+      branch: 'commonwealth',
+      password: state.actor.password,
+      tokenVersion: { $in: [0, null] },
+    })
+    expect(state.passwordUpdates[0].update.$set.tokenVersion).toBe(1)
     expect((await verifyPassword('new-test-password', state.passwordUpdates[0].update.$set.password)).ok).toBe(true)
     expect(state.updateOneCalls[0].filter).toEqual({ branch: 'commonwealth', username: 'juan.santos' })
     expect((state.updateOneCalls[0].update.$set as Record<string, unknown>)['values.password']).toBe(true)
@@ -327,12 +340,12 @@ describe('GET /api/onboarding/state — session-stamped wiring', () => {
     expect(status).toBe(401)
   })
 
-  it('a corrupt actor role answers 403 (issue #67 class, policy denies it)', async () => {
+  it('a corrupt actor role invalidates the session', async () => {
     state.actor = { ...baseActor, role: 'rogue' }
 
     const { status } = await callGet()
 
-    expect(status).toBe(403)
+    expect(status).toBe(401)
   })
 })
 
@@ -457,12 +470,12 @@ describe('PATCH /api/onboarding/state — self-stamped upsert wiring', () => {
     expect(status).toBe(401)
   })
 
-  it('a corrupt actor role answers 403 and nothing is written', async () => {
+  it('a corrupt actor role invalidates the session and nothing is written', async () => {
     state.actor = { ...baseActor, role: 'rogue' }
 
     const { status } = await callPatch({ updates: { password: true } })
 
-    expect(status).toBe(403)
+    expect(status).toBe(401)
     expect(state.updateOneCalls).toHaveLength(0)
   })
 })

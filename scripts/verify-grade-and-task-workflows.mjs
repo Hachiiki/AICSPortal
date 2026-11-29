@@ -86,7 +86,7 @@ async function signIn(username, role, viewport) {
   const context = await browser.newContext({ viewport, reducedMotion: 'reduce' })
   await context.route(url => url.origin !== origin, route => route.abort())
   await context.addInitScript(() => localStorage.setItem('aics_cookie_consent', 'essential'))
-  const response = await context.request.post(origin + '/api/auth/login', { data: { username, password } })
+  const response = await context.request.post(origin + '/api/auth/login', { headers: { origin }, data: { username, password } })
   assert.equal(response.status(), 200, `Sign-in failed for the ${role} fixture`)
   assert.equal((await response.json()).role, role)
   return { context, page: await context.newPage(), home: `${origin}/portal/${branch}/${role}/${username}` }
@@ -143,6 +143,7 @@ try {
   const hidden = await student.context.request.get(origin + '/api/student')
   assert.equal((await hidden.json()).student.subjects[0].prelim, '-')
   const released = await registrar.context.request.post(origin + '/api/grades/release', {
+    headers: { origin },
     data: { branch, subjectCode: 'QA101', ...term, period: 'prelim' },
   })
   assert.equal(released.status(), 200)

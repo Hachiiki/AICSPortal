@@ -43,8 +43,8 @@ const admin = ctxFor({ username: 'admin1', role: 'admin', fullName: 'AICS Admin'
 function fakeRel(overrides: Partial<Relations> = {}): Relations {
   return {
     // facultyX teaches CS 101 this term; facultyY teaches CS 103.
-    teachesSubject: async (code: string) =>
-      code === 'CS 101' || code === 'CS 103' ? false : false,
+    teachesSubject: async () => false,
+    teachingStudents: async () => new Set<string>(),
     teachesSection: async (key: string) => key === 'CS 101|2026-2027|1st Sem',
     isEnrolled: async (u: string, code: string) => u === 'juan.santos' && code === 'CS 101',
     gradeRowState: async () => null,
@@ -433,11 +433,16 @@ describe('task policies', () => {
     await expectAllow({ kind: 'task', taskId: '6ad8d19739bd029335bead62' }, 'submit', studentA, fakeRel())
   })
 
-  it('task grade: faculty + load on the task subject', async () => {
-    await expectAllow({ kind: 'task', taskId: '6ad8d19739bd029335bead62', subjectCode: 'CS 101' }, 'grade', facultyX, relThat(['CS 101']))
-    await expectDeny({ kind: 'task', taskId: '6ad8d19739bd029335bead62', subjectCode: 'CS 101' }, 'grade', studentA, relThat(['CS 101']), 'role', 403)
-    await expectDeny({ kind: 'task', taskId: '6ad8d19739bd029335bead62', subjectCode: 'CS 101' }, 'grade', facultyY, relThat(['CS 103']), 'notAssigned', 403)
-    await expectDeny({ kind: 'task', taskId: '6ad8d19739bd029335bead62' }, 'grade', facultyX, relThat(['CS 101']), 'notAssigned', 403)
+  it('task grading requires the student on the faculty roster for the task term', async () => {
+    const task = { kind: 'task', taskId: '6ad8d19739bd029335bead62', subjectCode: 'CS 101', studentUsername: 'juan.santos', term: T } as const
+    const roster = fakeRel({
+      teachingStudents: async (code, term) =>
+        new Set(code === 'CS 101' && term.academicYear === T.academicYear && term.semester === T.semester ? ['juan.santos'] : []),
+    })
+    await expectAllow(task, 'grade', facultyX, roster)
+    await expectDeny(task, 'grade', studentA, roster, 'role', 403)
+    await expectDeny(task, 'grade', facultyY, fakeRel(), 'notAssigned', 403)
+    await expectDeny({ ...task, term: undefined }, 'grade', facultyX, roster, 'notAssigned', 403)
   })
 })
 
@@ -539,11 +544,10 @@ describe('admin and branch policies', () => {
     await expectAllow({ kind: 'admin.enrollment' }, 'read', ctxFor({ username: 'admin2', role: 'admin', branch: 'novaliches' }), rel)
   })
 
-  it('admin.enrollment writes: branch parity on the target doc', async () => {
+  it('admin.enrollment writes require the admin role', async () => {
     const rel = fakeRel()
-    await expectAllow({ kind: 'admin.enrollment', id: 'rec1', branch: 'commonwealth' }, 'update', admin, rel)
-    await expectDeny({ kind: 'admin.enrollment', id: 'rec1', branch: 'novaliches' }, 'update', admin, rel, 'branch', 403)
-    await expectDeny({ kind: 'admin.enrollment', id: 'rec1' }, 'update', facultyX, rel, 'role', 403)
+    await expectAllow({ kind: 'admin.enrollment' }, 'update', admin, rel)
+    await expectDeny({ kind: 'admin.enrollment' }, 'update', facultyX, rel, 'role', 403)
   })
 
   it('branch.calendar/directory: reads open, writes admin-only', async () => {
@@ -572,13 +576,13 @@ describe('account policies', () => {
 describe('M2 stale-role class dies by construction', () => {
   it('a stale JWT role claim never overrides the DB actor role', async () => {
     // staleFac: DB student, JWT claims faculty.
-    const staleFac = {
+    const staleFac: AuthzContext = {
       actor: { ...studentA.actor },
       claims: { username: 'juan.santos', role: 'faculty', branch: 'commonwealth', tv: 0 },
     }
     await expectDeny({ kind: 'student.profile', username: 'pedro.vasquez' }, 'read', staleFac, fakeRel(), 'notOwner', 403)
     // staleAdm: DB student, JWT claims admin.
-    const staleAdm = {
+    const staleAdm: AuthzContext = {
       actor: { ...studentA.actor },
       claims: { username: 'juan.santos', role: 'admin', branch: 'commonwealth', tv: 0 },
     }

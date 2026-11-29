@@ -4,9 +4,14 @@ import { persistAnnouncementMarks } from '../../src/lib/aics/announcements'
 import { requestPortalSignOut } from '../../src/lib/aics/use-student-data'
 import { acknowledgeDraftGrade, isFinalGradeReleased, releasedGradeAverages } from '../../src/lib/aics/grades'
 import type { MongoSubject } from '../../src/lib/mongodb/types'
+import type { AuthzContext } from '../../src/lib/authz/context'
+import { createScopes } from '../../src/lib/authz/scopes'
 
-const actor = { username: 'qa.staff', branch: 'qa-campus', role: 'faculty', fullName: 'QA Staff', academicYear: '2026-2027', semester: '1st Sem' }
-const ctx = { actor, claims: { username: actor.username, branch: actor.branch, role: actor.role } }
+const actor: AuthzContext['actor'] = {
+  username: 'qa.staff', branch: 'qa-campus', role: 'faculty', fullName: 'QA Staff',
+  academicYear: '2026-2027', semester: '1st Sem', yearLevel: '', section: '',
+}
+const ctx: AuthzContext = { actor, claims: { username: actor.username, branch: actor.branch, role: actor.role, tv: 0 } }
 const studentUsername = 'qa.student'
 const subjectCode = 'QA 101'
 const collection = new Map<string, any>()
@@ -22,9 +27,9 @@ mock.module('mongodb', () => ({
 }))
 mock.module('@/lib/authz', () => ({
   can: async () => ({ ok: true }),
-  createRelations: () => ({}),
+  createRelations: () => ({ teachingStudents: async () => new Set([studentUsername]) }),
   decisionToHttpError: () => null,
-  requireCan: async () => ({ ctx }),
+  requireCan: async () => ({ ctx, scope: createScopes(ctx) }),
   resolveContext: async () => ctx,
   professorOwnership: (professorUsername: string) => ({ professorUsername }),
 }))
@@ -36,7 +41,6 @@ mock.module('@/lib/mongodb/connection', () => ({
   },
 }))
 mock.module('@/lib/mongodb/queries', () => ({
-  getStudentByUsername: async () => actor,
   getTasksForStudentCurrentTerm: async () => studentTasks,
 }))
 mock.module('@/lib/moderation', () => ({ moderateContent: async () => ({ ok: true }) }))
@@ -47,8 +51,12 @@ const { GET: readReleaseQueue, POST: releaseGrade, PATCH: retryGradeAudits } = a
 const { GET: readStudentTasks, POST: postTask, PATCH: toggleTask } = await import('../../src/app/api/tasks/route')
 const { GET: readFacultyTasks } = await import('../../src/app/api/faculty/tasks/route')
 
-function request(method: string, body?: unknown) {
-  const req = new Request('http://localhost.invalid/', { method, body: body === undefined ? undefined : JSON.stringify(body) })
+function request(method: string, body?: unknown, path = '/') {
+  const req = new Request(new URL(path, 'http://localhost.invalid/'), {
+    method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
   return Object.assign(req, { nextUrl: new URL(req.url) }) as any
 }
 
@@ -206,6 +214,12 @@ test('admin can retry a pending release audit after the release queue is empty',
 
 test('same-titled assignments stay separate when faculty close one group', async () => {
   const tasks: any[] = []
+  collection.set('students', {
+    findOne: async ({ branch, username }: { branch: string; username: string }) =>
+      branch === actor.branch && username === studentUsername
+        ? { academicYear: actor.academicYear, semester: actor.semester }
+        : null,
+  })
   collection.set('subjects', { find: () => cursor([{ code: subjectCode, academicYear: actor.academicYear, semester: actor.semester, studentUsername }]) })
   collection.set('notifications', { insertMany: async () => ({}) })
   collection.set('tasks', {
@@ -221,7 +235,9 @@ test('same-titled assignments stay separate when faculty close one group', async
   expect((await postTask(request('POST', { ...base, maxScore: 10 })))?.ok).toBe(true)
   expect((await postTask(request('POST', { ...base, maxScore: 20, dueDate: '2026-11-25T00:00:00Z' })))?.ok).toBe(true)
   studentTasks = tasks
-  const { tasks: studentView } = await (await readStudentTasks(request('GET'))).json()
+  const studentResponse = await readStudentTasks(request('GET', undefined, `/api/tasks?username=${studentUsername}`))
+  expect(studentResponse.status).toBe(200)
+  const { tasks: studentView } = await studentResponse.json()
   const noonManila = new Date('2026-11-25T04:00:00.000Z')
   expect(studentView.map((task: Task) => task.dueDateOnly)).toEqual([true, false])
   expect(studentView.map((task: Task) => computeStatus(task, noonManila).sub)).toEqual(['Due Nov 25', 'Overdue'])

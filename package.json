@@ -11,10 +11,6 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "db:push": "prisma db push --accept-data-loss",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:reset": "prisma migrate reset",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -26,6 +22,7 @@
     "@vercel/speed-insights": "^2.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "file-type": "22.3.0",
     "framer-motion": "^14.14.0",
     "jose": "^6.2.18",
     "jspdf": "^4.2.1",
@@ -37,7 +34,7 @@
     "obscenity": "^0.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sharp": "^0.35.5",
+    "sharp": "0.35.5",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
     "zod": "^4.6.7"
