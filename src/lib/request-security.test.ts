@@ -115,6 +115,10 @@ describe('request rate limits', () => {
     expect(matches('/verify-email')).toBe(true)
     expect(matches('/_next/static/chunks/app.js')).toBe(false)
     expect(matches('/assets/student-id/id-front-template.png')).toBe(false)
+    expect(matches('/assets/student-id/id-front-template.webp')).toBe(false)
+    expect(matches('/aics-logo.png')).toBe(false)
+    expect(matches('/healthz')).toBe(false)
+    expect(matches('/healthz/internal')).toBe(true)
   })
 
   test('counts local development requests and rejects requests over the limit', async () => {

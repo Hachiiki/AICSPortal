@@ -76,6 +76,9 @@ function baseRow() {
 const state = {
   row: baseRow(),
   writeRow: null as ReturnType<typeof baseRow> | null,
+  batchReads: 0,
+  batchRows: [] as Array<ReturnType<typeof baseRow> & { _id: string }>,
+  changedBatchRow: null as (ReturnType<typeof baseRow> & { _id: string }) | null,
   updateOneCalls: [] as { filter: Record<string, unknown>; update: Record<string, unknown> }[],
   auditBatches: [] as Record<string, unknown>[][],
 }
@@ -112,9 +115,15 @@ function fakeSubjects() {
     async findOne(query: Record<string, unknown>) {
       return Object.entries(query).every(([k, v]) => state.row[k] === v) ? { ...state.row } : null
     },
+    find({ branch, $or }: { branch: string; $or: Record<string, unknown>[] }) {
+      state.batchReads += 1
+      return { toArray: async () => state.batchRows.filter((row) => row.branch === branch && $or.some((filter) => matchesFilter(row, filter))) }
+    },
     async updateOne(filter: Record<string, unknown>, update: Record<string, unknown>) {
       state.updateOneCalls.push({ filter, update })
-      const target = state.writeRow ?? state.row
+      const batchRow = state.batchRows.find((row) => row._id === filter._id)
+      const target = state.changedBatchRow && state.changedBatchRow._id === filter._id
+        ? state.changedBatchRow : batchRow ?? state.writeRow ?? state.row
       const matched = matchesFilter(target, filter) ? 1 : 0
       return { acknowledged: true, matchedCount: matched, modifiedCount: matched }
     },
@@ -151,11 +160,11 @@ const { PATCH } = await import('@/app/api/grades/update/route')
 
 // ---- helpers ----------------------------------------------------------
 
-function patchRequest(item: Record<string, unknown>): NextRequest {
+function patchRequest(item: Record<string, unknown>, ...rest: Record<string, unknown>[]): NextRequest {
   return new Request('http://localhost/api/grades/update', {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ updates: [item] }),
+    body: JSON.stringify({ updates: [item, ...rest] }),
   }) as unknown as NextRequest
 }
 
@@ -180,6 +189,9 @@ async function callPatch(item: Record<string, unknown>): Promise<{ status: numbe
 beforeEach(() => {
   state.row = baseRow()
   state.writeRow = null
+  state.batchRows = []
+  state.batchReads = 0
+  state.changedBatchRow = null
   state.updateOneCalls = []
   state.auditBatches = []
 })
@@ -244,6 +256,29 @@ describe('grades/update route — issue #86 write-filter wiring', () => {
 
     expect(body.results[0].ok).toBe(false)
     expect(state.auditBatches).toHaveLength(0)
+  })
+
+  it('batches two exact row reads and reports a conflict if the second row changed', async () => {
+    const first = { ...baseRow(), _id: 'first' }
+    const second = { ...baseRow(), studentUsername: 'b.castillo', _id: 'second' }
+    state.batchRows = [first, second]
+    state.changedBatchRow = { ...second, midterm: '95' }
+    const response = await PATCH(patchRequest({ ...row, prelim: '88' }, { ...row, studentUsername: second.studentUsername, prelim: '88' }))
+    const body: UpdateEnvelope = await response.json()
+    expect(response.status).toBe(207)
+    expect(state.batchReads).toBe(1)
+    expect(state.updateOneCalls.map(({ filter }) => filter._id)).toEqual(['first', 'second'])
+    expect(body.results.map(({ ok }) => ok)).toEqual([true, false])
+    expect(body.results[1].reason).toBe('Grade changed while saving. Reload and retry.')
+    expect(state.auditBatches).toHaveLength(1)
+  })
+
+  it('retains sequential reads when a batch has an incomplete term or repeated row', async () => {
+    for (const second of [row, { ...row, academicYear: undefined }]) {
+      const response = await PATCH(patchRequest({ ...row, prelim: '88' }, { ...second, midterm: '90' }))
+      expect(response.status).toBe(200)
+    }
+    expect(state.batchReads).toBe(0)
   })
 
   it('computes the final from stored periods even when a client sends its own total', async () => {

@@ -25,7 +25,7 @@ export function StudentIdCard({ student, className }: StudentIdCardProps) {
     >
       {/* Template background */}
       <img
-        src="/assets/student-id/id-front-template.png"
+        src="/assets/student-id/id-front-template.webp"
         alt=""
         className="absolute inset-0 h-full w-full select-none"
         draggable={false}

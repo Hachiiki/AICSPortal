@@ -41,7 +41,7 @@ function MobilePortalLoading() {
           className="grid size-16 place-items-center rounded-2xl border"
           style={{ background: T.bg, borderColor: T.border }}
         >
-          <img src="/aics-logo.svg" alt="" className="size-10 object-contain" />
+          <img src="/aics-logo.png" alt="" className="size-10 object-contain" />
         </motion.div>
         <p role="status" className="text-sm font-medium" style={{ color: T.text }}>Opening your portal…</p>
         <div aria-hidden="true" className="h-1 w-24 max-w-full overflow-hidden rounded-full" style={{ background: T.accentSoft }}>

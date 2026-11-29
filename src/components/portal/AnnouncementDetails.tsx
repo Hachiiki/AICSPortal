@@ -57,6 +57,8 @@ export function AnnouncementDetails({ id }: { id: string }) {
           {state.post.image && (
             <img
               src={announcementImageUrl(state.post._id)}
+              loading="lazy"
+              decoding="async"
               alt={state.post.image.alt}
               className="mx-auto max-h-[65dvh] max-w-full rounded-lg object-contain"
             />

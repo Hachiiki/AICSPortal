@@ -1,3 +1,4 @@
+import { invalidateAdminStats } from '@/lib/admin-stats-cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -113,6 +114,8 @@ export async function POST(request: NextRequest) {
         break
       }
     }
+
+    if (results.length || writeWarning) invalidateAdminStats()
 
     let auditWarning: string | undefined
     try {

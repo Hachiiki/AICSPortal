@@ -1,6 +1,9 @@
+import { invalidateAdminStats } from '@/lib/admin-stats-cache'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getCollection } from '@/lib/mongodb/connection'
+import { loadGradeUpdateRows, gradeUpdateRowKey } from '@/lib/mongodb/grade-update-rows'
+import { gradeRowStateFromDoc } from '@/lib/authz/relations'
 import { spoofCheck } from '@/lib/session'
 import { resolveContext, createRelations, createScopes, can, editablePeriodGuard, type Period } from '@/lib/authz'
 import { parseBody, errResponse } from '@/lib/validation'
@@ -36,6 +39,7 @@ const gradeUpdateSchema = z.object({
 
 
 export async function PATCH(request: NextRequest) {
+  let statsChanged = false
   try {
     const { updates, performedBy } = await parseBody(request, gradeUpdateSchema)
     // C2.5: canonical actor first; the spoof check is preserved.
@@ -61,6 +65,7 @@ export async function PATCH(request: NextRequest) {
     // fetch below stays for the audit trail and the finalGrade compute.
     const col = await getCollection('subjects')
     const auditCol = await getCollection('grade_audits')
+    const batch = ctx.actor.role === 'faculty' ? await loadGradeUpdateRows(col, ctx.actor.branch, updates) : null
     const results: {
       ok: boolean
       studentUsername: string
@@ -87,6 +92,12 @@ export async function PATCH(request: NextRequest) {
       }
 
       const term = { academicYear: academicYear ?? '', semester: semester ?? '' }
+      const batchRow = batch?.get(gradeUpdateRowKey({ studentUsername, subjectCode, academicYear, semester }))
+      const rowRelations = batchRow === undefined ? rel : {
+        ...rel,
+        gradeRowState: async () => batchRow ? gradeRowStateFromDoc(batchRow) : null,
+      }
+      const rowIdentity = batchRow ? { _id: batchRow._id } : {}
 
       // FIX-H1a (C3.3): withdrawal items — submitted -> draft for the
       // named period, audited as action 'withdraw'. Mixed items (values
@@ -96,7 +107,7 @@ export async function PATCH(request: NextRequest) {
           results.push({ ok: false, studentUsername, subjectCode, reason: 'Invalid request' })
           continue
         }
-        const decision = await can(ctx, rel, {
+        const decision = await can(ctx, rowRelations, {
           kind: 'grade.period',
           studentUsername,
           subjectCode,
@@ -108,7 +119,7 @@ export async function PATCH(request: NextRequest) {
           results.push({ ok: false, studentUsername, subjectCode, reason: decision.error })
           continue
         }
-        const existing = await col.findOne({ studentUsername, branch, code: subjectCode, ...(academicYear ? { academicYear } : {}), ...(semester ? { semester } : {}) })
+        const existing = batchRow === undefined ? await col.findOne({ studentUsername, branch, code: subjectCode, ...(academicYear ? { academicYear } : {}), ...(semester ? { semester } : {}) }) : batchRow
         if (!existing) {
           results.push({ ok: false, studentUsername, subjectCode, reason: 'Not found' })
           continue
@@ -121,10 +132,11 @@ export async function PATCH(request: NextRequest) {
         // reason 'Not submitted') instead of withdrawing a row the actor
         // no longer owns.
         const result = await col.updateOne(
-          { ...scope.gradeRow(studentUsername, subjectCode, term), [periodKey]: 'submitted' },
+          { ...scope.gradeRow(studentUsername, subjectCode, term), ...rowIdentity, [periodKey]: 'submitted' },
           { $set: { [periodKey]: 'draft', gradeStatus: 'draft' } }
         )
         if (result.modifiedCount > 0) {
+          statsChanged = true
           try {
             await auditCol.insertMany([{
               branch,
@@ -164,7 +176,7 @@ export async function PATCH(request: NextRequest) {
       const periodsToCheck: Period[] = touched.length > 0 ? touched : ['finals']
       let rowReason: string | null = null
       for (const p of periodsToCheck) {
-        const decision = await can(ctx, rel, {
+        const decision = await can(ctx, rowRelations, {
           kind: 'grade.period',
           studentUsername,
           subjectCode,
@@ -183,7 +195,7 @@ export async function PATCH(request: NextRequest) {
       }
 
       // Fetch existing for audit and for finalGrade compute
-      const existing = await col.findOne({ studentUsername, branch, code: subjectCode, ...(academicYear ? { academicYear } : {}), ...(semester ? { semester } : {}) })
+      const existing = batchRow === undefined ? await col.findOne({ studentUsername, branch, code: subjectCode, ...(academicYear ? { academicYear } : {}), ...(semester ? { semester } : {}) }) : batchRow
       if (!existing) {
         results.push({ ok: false, studentUsername, subjectCode, reason: 'Not found' })
         continue
@@ -305,9 +317,11 @@ export async function PATCH(request: NextRequest) {
         remarks: existing.remarks ?? null,
       }
       const result = await col.updateOne(
-        { ...scope.gradeRow(studentUsername, subjectCode, term), ...stateGuards, ...gradeSnapshot },
+        { ...scope.gradeRow(studentUsername, subjectCode, term), ...rowIdentity, ...stateGuards, ...gradeSnapshot },
         { $set: setDoc }
       )
+
+      if (result.modifiedCount > 0) statsChanged = true
 
       // Issue #86: audits record changes that LANDED. When the ownership
       // key or a state guard no-ops the write (modifiedCount 0), the
@@ -335,7 +349,9 @@ export async function PATCH(request: NextRequest) {
           finalGrade: setDoc.finalGrade ?? existing.finalGrade,
           remarks: setDoc.remarks ?? existing.remarks,
         } : {}),
-        ...(result.modifiedCount === 0 ? { reason: 'No change' } : {}),
+        ...(result.modifiedCount === 0 ? {
+          reason: batchRow && result.matchedCount === 0 ? 'Grade changed while saving. Reload and retry.' : 'No change',
+        } : {}),
       })
     }
 
@@ -357,5 +373,7 @@ export async function PATCH(request: NextRequest) {
     if (err instanceof HttpError) return errResponse(err)
     console.error('Grade update error.')
     return NextResponse.json({ ok: false, error: 'Failed to update grades.' }, { status: 500 })
+  } finally {
+    if (statsChanged) invalidateAdminStats()
   }
 }

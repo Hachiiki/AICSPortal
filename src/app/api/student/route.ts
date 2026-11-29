@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getStudentByUsername, getSubjectsForStudent, getCourses, getSessions } from '@/lib/mongodb/queries'
+import { getStudentByUsername, getSubjectsForStudent, getBranchSchedule } from '@/lib/mongodb/queries'
 import { resolveContext, createRelations, can, decisionToHttpError } from '@/lib/authz'
 import { HttpError } from '@/lib/http'
 import { parseQuery, selfQuerySchema, errResponse } from "@/lib/validation"
@@ -38,10 +38,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Student not found.' }, { status: 404 })
     }
 
-    const [subjects, courses, sessions] = await Promise.all([
+    const [subjects, { courses, sessions }] = await Promise.all([
       getSubjectsForStudent(mongoStudent.username, mongoStudent.branch),
-      getCourses(mongoStudent.branch),
-      getSessions(mongoStudent.branch),
+      getBranchSchedule(mongoStudent.branch),
     ])
 
     const student: Student = {
