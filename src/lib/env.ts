@@ -36,7 +36,11 @@ export function getMongoEnv(): MongoEnv {
     return { uri, dbName: explicit }
   }
 
-  if (appEnv !== 'development') throw new Error('MONGODB_DB must be configured for this environment.')
+  // Existing Vercel production deployments historically defaulted to this database.
+  // Preview and self-hosted production still require an explicit database.
+  if (appEnv !== 'development' && process.env.VERCEL_ENV !== 'production') {
+    throw new Error('MONGODB_DB must be configured for this environment.')
+  }
   const dbName = 'aics_portal'
   return { uri, dbName }
 }
