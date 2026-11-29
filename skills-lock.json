@@ -25,6 +25,24 @@
                                            "skillPath":  "skills/engineering/diagnosing-bugs/SKILL.md",
                                            "computedHash":  "37b5e9c624513551da790b52864dc8c84bff996a6d03a380cc6facdcc0a88354"
                                        },
+                   "file-pr":  {
+                                         "source":  "local",
+                                         "sourceType":  "local",
+                                         "skillPath":  ".agents/skills/file-pr/SKILL.md",
+                                         "computedHash":  ""
+                                     },
+                   "full-send":  {
+                                         "source":  "local",
+                                         "sourceType":  "local",
+                                         "skillPath":  ".agents/skills/full-send/SKILL.md",
+                                         "computedHash":  ""
+                                     },
+                   "full-stop":  {
+                                         "source":  "local",
+                                         "sourceType":  "local",
+                                         "skillPath":  ".agents/skills/full-stop/SKILL.md",
+                                         "computedHash":  ""
+                                     },
                    "graphify":  {
                                     "source":  "local",
                                     "sourceType":  "local",
