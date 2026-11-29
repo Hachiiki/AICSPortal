@@ -76,6 +76,8 @@ export interface TourOverlayProps {
   onFinish: (completed: boolean) => void
   /** Cross-view steps navigate through the app's own navigation. */
   onNavigate?: (view: View) => void
+  /** The welcome dialog has already dimmed the portal. */
+  fromWelcome?: boolean
   /** Fires on every step open; the dev host arms its synthetic board. */
   onStepChange?: (step: TourStep, index: number) => void
 }
@@ -88,7 +90,7 @@ interface LayoutState {
   headerTarget?: boolean
 }
 
-export function TourOverlay({ steps, onFinish, onNavigate, onStepChange }: TourOverlayProps) {
+export function TourOverlay({ steps, onFinish, onNavigate, fromWelcome, onStepChange }: TourOverlayProps) {
   const [index, setIndex] = useState(0)
   const [sheet, setSheet] = useState(() =>
     typeof window === 'undefined' ? false : !window.matchMedia(SHEET_QUERY).matches
@@ -404,30 +406,26 @@ export function TourOverlay({ steps, onFinish, onNavigate, onStepChange }: TourO
           layers are decorative visuals: aria-hidden keeps them out of
           the accessibility tree (D4 — everything exposed to AT is
           named; the ring carries no semantics of its own). */}
-      {showSpotlight && layout.spot ? (
-        <motion.div
-          data-tour-spotlight=""
-          aria-hidden="true"
-          className="absolute rounded-xl ring-2 ring-blue-500"
-          initial={false}
-          animate={{
-            top: layout.spot.top,
-            left: layout.spot.left,
-            width: layout.spot.width,
-            height: layout.spot.height,
-          }}
-          transition={{ duration: reduced || sheet ? 0 : 0.2, ease: 'easeOut' }}
-          style={{ boxShadow: '0 0 0 100vmax color-mix(in srgb, var(--scrim) 45%, transparent)' }}
-        />
-      ) : (
-        <motion.div
-          aria-hidden="true"
-          className="absolute inset-0 bg-scrim/40"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: reduced ? 0 : 0.15 }}
-        />
-      )}
+      <div className="absolute inset-0" data-onboarding-scrim={fromWelcome ? undefined : ''}>
+        {showSpotlight && layout.spot ? (
+          <motion.div
+            data-tour-spotlight=""
+            aria-hidden="true"
+            className="absolute rounded-xl ring-2 ring-blue-500"
+            initial={false}
+            animate={{
+              top: layout.spot.top,
+              left: layout.spot.left,
+              width: layout.spot.width,
+              height: layout.spot.height,
+            }}
+            transition={{ duration: reduced || sheet ? 0 : 0.2, ease: 'easeOut' }}
+            style={{ boxShadow: '0 0 0 100vmax color-mix(in srgb, var(--scrim) 45%, transparent)' }}
+          />
+        ) : (
+          <div className="absolute inset-0 bg-scrim/40" aria-hidden="true" />
+        )}
+      </div>
 
       {/* One nonmodal panel preserves focus restoration across steps.
           The phone sheet keeps navigation visible while instructions scroll. */}
@@ -449,6 +447,7 @@ export function TourOverlay({ steps, onFinish, onNavigate, onStepChange }: TourO
           aria-labelledby={minimized ? undefined : headingId}
           aria-describedby={minimized ? undefined : bodyId}
           data-tour-card=""
+          data-onboarding-panel="tour"
           data-minimized={minimized}
           style={sheet && layout.phoneCard ? { maxHeight: layout.phoneCard.maxHeight } : undefined}
           className={cn(

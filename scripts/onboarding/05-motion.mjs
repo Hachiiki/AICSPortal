@@ -4,11 +4,8 @@
 //   bun scripts/onboarding/05-motion.mjs
 // Evidence: reduced-motion-report.md.
 //
-// The engine honors prefers-reduced-motion twice: the shell's
-// MotionConfig reducedMotion="user" neutralizes framer animations, and
-// TourOverlay's own useReducedMotion gate zeroes the spotlight and
-// scrim transition durations. This script emulates the preference and
-// proves the spotlight settles with no movement.
+// The portal and system motion settings control the entrance fade and
+// spotlight transitions. Check the opening in both motion modes.
 
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -59,6 +56,8 @@ const run = async () => {
     await startTour(page, { toDisposition: null })
     await waitForStep(page, 'dev-1')
     await page.waitForFunction(() => document.querySelector('[data-tour-overlay]')?.dataset.disposition === 'spot', null, { timeout: 15000 })
+    const cardAnimation = await page.locator('[data-tour-card]').evaluate(card => getComputedStyle(card).animationName)
+    step('E1: the tour card opens without an animation under reduced motion', cardAnimation === 'none')
 
     // With the preference on, the spotlight must land on its final rect
     // immediately: the first sample equals the sample 80ms later (no
@@ -116,19 +115,20 @@ const run = async () => {
   }
 
   {
-    // Contrast observation: with motion enabled (no-preference) the
-    // spotlight tweens for ~200ms — recorded as the non-reduced
-    // behavior, not a pass condition.
-    progress('motion-enabled observation')
+    progress('E1 full motion')
     const ctx = await gateContext(browser, { viewport: { width: 1280, height: 800 } })
     const page = await openPortal(ctx)
     await startTour(page, { toDisposition: null })
     await waitForStep(page, 'dev-1')
     await page.waitForFunction(() => document.querySelector('[data-tour-overlay]')?.dataset.disposition === 'spot', null, { timeout: 15000 })
-    const a = await spotRect(page)
-    await page.waitForTimeout(80)
-    const b = await spotRect(page)
-    step('E1: (observation) with motion enabled the spotlight tween is active', true, `rect a=${a?.top}, b=${b?.top} (tween lands within 200ms by design)`)
+    const cardAnimation = await page.locator('[data-tour-card]').evaluate(card => getComputedStyle(card).animationName)
+    step('E1: the tour card fades in when full motion is enabled', cardAnimation === 'portal-soft-fade')
+    const framed = await page.evaluate(() => {
+      const spot = document.querySelector('[data-tour-spotlight]')?.getBoundingClientRect()
+      const target = document.querySelector('[data-tour="nav-dashboard"]')?.getBoundingClientRect()
+      return !!spot && !!target && Math.abs(spot.left - (target.left - 8)) < 2 && Math.abs(spot.top - (target.top - 8)) < 2
+    })
+    step('E1: the first spotlight opens around its target in full motion', framed)
     await ctx.close()
   }
 
@@ -136,7 +136,7 @@ const run = async () => {
 
   writeManifest(OUT, [
     `invocation: ${invocationLine('05-motion.mjs')}`,
-    'scope: E1 under emulated prefers-reduced-motion (spotlight settles with no tween at step open and step change, correct final rect, tour operable, zero page errors); motion-enabled tween recorded as an observation',
+    'scope: immediate opening with reduced motion, card fade with full motion, and spotlight placement in both modes',
     'deviations: none',
     `exit: ${failures === 0 ? 0 : 1}`,
   ])
@@ -144,10 +144,10 @@ const run = async () => {
   writeReport(
     OUT,
     'Reduced motion report',
-    'E1: under emulated prefers-reduced-motion the spotlight lands on its final rect immediately (identical samples 80ms apart, matching the framed target plus the 8px pad), step changes settle the same way, the scrim fade duration is zero, and the tour remains fully operable with zero page errors. The engine honors the preference through both the shell MotionConfig reducedMotion="user" and its own useReducedMotion gate on every transition duration.',
+    'E1: reduced motion opens the tour immediately and positions the spotlight without a tween. With full motion, the tour card fades in and the first spotlight opens around the target.',
     [
       ['E1 no movement when the setting is on', 'First sample equals the second sample at +80ms and equals the target rect: no tween, no drift. Escape ends the tour normally; no page errors.'],
-      ['Motion-enabled observation', 'With the preference off, the spotlight tweens for 200ms per reposition (recorded so the reduced-motion behavior has its contrast case).'],
+      ['Full motion entrance', 'The guide card fades in while the first spotlight frames the target.'],
     ]
   )
 
