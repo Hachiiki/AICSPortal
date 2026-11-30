@@ -84,20 +84,21 @@ export async function POST(request: NextRequest) {
     // The old session has just been revoked. Record the actual successful
     // action here, using the already-authorized actor, rather than relying
     // on a later client PATCH with an invalid token. This never blocks auth.
-    let onboardingPersisted: boolean | undefined
-    if (actor.role === 'student') {
-      try {
-        const progress = await getCollection('onboarding_states')
-        await progress.updateOne(
-          { branch: actor.branch, username: actor.username },
-          { $set: { role: actor.role, version: ONBOARDING_REGISTRY.student.version, 'values.password': true, updatedAt: new Date() } },
-          { upsert: true }
-        )
-        onboardingPersisted = true
-      } catch {
-        onboardingPersisted = false
-        console.warn('Password changed; onboarding progress could not be saved.')
-      }
+    let onboardingPersisted: boolean
+    try {
+      const progress = await getCollection('onboarding_states')
+      await progress.updateOne(
+        { branch: actor.branch, username: actor.username },
+        {
+          $set: { 'values.password': true, updatedAt: new Date() },
+          $setOnInsert: { role: actor.role, version: ONBOARDING_REGISTRY[actor.role].version },
+        },
+        { upsert: true }
+      )
+      onboardingPersisted = true
+    } catch {
+      onboardingPersisted = false
+      console.warn('Password changed; onboarding progress could not be saved.')
     }
     return NextResponse.json({ ok: true, message: 'Password changed successfully.', onboardingPersisted })
   } catch (err) {

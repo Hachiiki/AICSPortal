@@ -6,7 +6,7 @@ Cross-cutting rules for every phase are at the bottom. Verification loop per pha
 
 ## Phase 1: grade release UI
 
-Why first: submitted grades stall forever without it, and Previous Records needs released data to show anything.
+Phase 1 is implemented. The release queue supports a single grading period or the submitted periods shown for one subject and term. The audit trail records each period that changes.
 
 ### 1a. Admin seed user
 
@@ -16,7 +16,7 @@ Why first: submitted grades stall forever without it, and Previous Records needs
 
 ### 1b. Release screen
 
-- New component: `src/components/admin/AdminReleasePage.tsx`. Keep it plain: one table of submitted periods grouped by subject code, term, and period, with counts. One release button per row plus one release-all-per-subject button.
+- New component: `src/components/admin/AdminReleasePage.tsx`. Keep it plain: one table of submitted periods grouped by subject code, term, and period, with counts. One release button per row plus one release-all button for each subject and term with multiple submitted periods. The confirmation lists the periods and student counts.
 - Data: new `GET` on the release route file or a small `GET /api/grades/pending?username=` returning submitted groups with counts. Reuse the query shapes in `src/app/api/grades/release/route.ts:27`.
 - Writes go through the existing `POST /api/grades/release` unchanged. Body already supports per-period and all-period release.
 - Route: admin sees the release page at their dashboard or a dedicated view. Do not reuse faculty grade encoding for this. Admin and faculty actions must stay visually distinct because the audit log records `performedBy`.

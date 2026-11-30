@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
@@ -7,6 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { MongoClient } from 'mongodb'
 import { chromium } from 'playwright'
 import { hashPassword } from '../src/lib/password.ts'
+import { measureAdvance } from './onboarding/settle-timing.mjs'
+import { summarizeOrdinaryTimingRun } from './onboarding/ordinary-timing.mjs'
 
 const mongoUri = process.env.WORKFLOW_TEST_MONGODB || 'mongodb://127.0.0.1:27017'
 const mongoTarget = new URL(mongoUri)
@@ -19,6 +22,21 @@ const origin = `http://127.0.0.1:${port}`
 const branch = 'commonwealth'
 const term = { academicYear: '2026-2027', semester: '1st Sem', yearLevel: '2nd Year' }
 const oldTerm = { ...term, academicYear: '2025-2026', semester: '2nd Sem' }
+const roleSpecs = {
+  student: {
+    username: 'fixture.new-student', completion: 'tour',
+    steps: ['Your student dashboard', 'Keep up with announcements', 'Your academic record', 'Find coursework in Tasks', 'Plan around campus events', 'Your profile and account', 'You have reached the last step'],
+  },
+  faculty: {
+    username: 'fixture.new-faculty', completion: 'facultyTour',
+    steps: ['Your teaching dashboard', 'Find your classes', 'Encode and submit grades', 'Notify a section', 'Find help and replay this tour'],
+  },
+  admin: {
+    username: 'fixture.new-admin', completion: 'adminTour',
+    steps: ['See the school overview', 'Find students and faculty', 'Review submitted grades', 'Manage campus announcements', 'Find help and replay this tour'],
+  },
+}
+const useProduction = process.env.WORKFLOW_TEST_PRODUCTION === '1'
 const professorUsername = 'fixture.faculty'
 const studentUsername = 'fixture.alice'
 const password = randomUUID()
@@ -46,6 +64,7 @@ async function seed() {
     ['fixture.bob', 'Bob Example', 'student'],
     ['fixture.carol', 'Carol Example', 'student'],
     ['fixture.dana', 'Dana Example', 'student'],
+    ...Object.entries(roleSpecs).map(([role, { username }]) => [username, 'New Example', role]),
   ]
   const hashed = await hashPassword(password)
   await db.collection('students').insertMany(accounts.map(([username, fullName, role], i) => ({
@@ -54,11 +73,15 @@ async function seed() {
     studentNumber: `QA-${i}`, enrollmentStatus: 'Enrolled', section: 'QA1', program: 'BSCS', programShort: 'BSCS',
     documents: [], gpa: '', ...term,
   })))
-  await db.collection('onboarding_states').insertOne({
-    branch, username: studentUsername, role: 'student', version: 1,
-    preferences: { welcomeSeen: true, checklistDismissed: true, tourNoticeReadVersion: 2, tourNoticeDismissedVersion: 2 },
+  await db.collection('onboarding_states').insertMany([
+    [studentUsername, 'student', { profile: true }],
+    [professorUsername, 'faculty', { roster: true }],
+    ['fixture.registrar', 'admin', { directory: true }],
+  ].map(([username, role, values]) => ({
+    branch, username, role, version: 1, values,
+    preferences: { welcomeSeen: true, checklistDismissed: true, tourNoticeReadVersion: 1, tourNoticeDismissedVersion: 1 },
     updatedAt: new Date(),
-  })
+  })))
   await subjects.insertMany([
     subject(studentUsername, 'QA101'),
     subject('fixture.bob', 'QA101'),
@@ -66,6 +89,10 @@ async function seed() {
     subject('fixture.dana', 'QA103'),
     subject('fixture.dana', 'QA103', oldTerm),
   ])
+  await db.collection('moderation_logs').insertMany([
+    { branch, surface: 'announcement', ruleId: 'url-restriction', action: 'flag', actorUsername: studentUsername, actorRole: 'student', reviewPending: true },
+    { branch: 'other-campus', surface: 'profile', ruleId: 'harassment', action: 'reject', actorUsername: 'another.campus', actorRole: 'student', reviewPending: false },
+  ].map(row => ({ ...row, createdAt: new Date(), matchedTerms: ['fixture-only'], textExcerpt: 'legacy private field' })))
   await audits.insertMany([term, oldTerm].map((scope, index) => ({
     ...scope, branch, studentUsername: 'fixture.dana', subjectCode: 'QA103', performedBy: professorUsername,
     performedAt: new Date(`${index ? '2026-03' : '2026-10'}-01T12:00:00Z`), period: 'prelim',
@@ -109,7 +136,7 @@ const snapshot = code => subjects.find({ branch, code, academicYear: term.academ
 try {
   await mongo.connect()
   await seed()
-  server = spawn(process.execPath, [resolve('node_modules/next/dist/bin/next'), 'dev', '--webpack', '-H', '127.0.0.1', '-p', String(port)], {
+  server = spawn(process.execPath, [resolve('node_modules/next/dist/bin/next'), ...(useProduction ? ['start'] : ['dev', '--webpack']), '-H', '127.0.0.1', '-p', String(port)], {
     env: { ...process.env, APP_ENV: 'development', NEXT_TELEMETRY_DISABLED: '1', MONGODB_URI: mongoUri, MONGODB_DB: database, AUTH_SECRET: randomBytes(32).toString('hex') },
     stdio: 'inherit',
   })
@@ -234,6 +261,224 @@ try {
   await target.waitFor()
   await student.page.waitForFunction(() => document.activeElement?.textContent?.includes('Search Target Quiz') && document.activeElement?.matches('[data-task-id]'))
   console.log('PASS #111 global search reveals and focuses the filtered task')
+
+  await subjects.insertMany([
+    subject('fixture.dana', 'QA102', { ...oldTerm, finalsStatus: 'submitted' }),
+    subject('fixture.bob', 'QA102', { prelimStatus: null, midtermStatus: null, finalsStatus: null, gradeStatus: 'submitted' }),
+  ])
+  await registrar.page.setViewportSize({ width: 390, height: 844 })
+  await registrar.page.goto(registrar.home + '/release-queue')
+  const batchTrigger = registrar.page.getByRole('button', { name: 'Release all 2 periods for QA102, 2026-2027, 1st Sem' })
+  await batchTrigger.click()
+  const releaseDialog = registrar.page.getByRole('dialog', { name: 'Release submitted periods?' })
+  const cancelRelease = releaseDialog.getByRole('button', { name: 'Cancel' })
+  await cancelRelease.waitFor()
+  await registrar.page.waitForFunction(() => document.activeElement?.textContent === 'Cancel')
+  await registrar.page.keyboard.press('Escape')
+  await releaseDialog.waitFor({ state: 'hidden' })
+  assert.equal(await batchTrigger.evaluate(el => document.activeElement === el), true)
+  await batchTrigger.click()
+  await releaseDialog.getByText('Midterm', { exact: true }).waitFor()
+  await releaseDialog.getByText('Finals', { exact: true }).waitFor()
+  assert.equal((await subjects.findOne({ code: 'QA102', studentUsername: 'fixture.carol' })).midtermStatus, 'submitted')
+  const releasedBatch = registrar.page.waitForResponse(res => res.url().endsWith('/api/grades/release') && res.request().method() === 'POST')
+  const refreshedQueue = registrar.page.waitForResponse(res => new URL(res.url()).pathname === '/api/grades/release' && res.request().method() === 'GET')
+  await releaseDialog.getByRole('button', { name: 'Confirm release' }).click()
+  const batchResponse = await releasedBatch
+  assert.equal(batchResponse.status(), 200)
+  assert.match((await batchResponse.json()).message, /1 enrollment record/)
+  assert.equal((await refreshedQueue).status(), 200)
+  const updatedRows = await subjects.find({ code: 'QA102' }).toArray()
+  const carol = updatedRows.find(row => row.studentUsername === 'fixture.carol')
+  assert.deepEqual([carol.prelimStatus, carol.midtermStatus, carol.finalsStatus], ['released', 'released', 'released'])
+  assert.equal(updatedRows.find(row => row.academicYear === oldTerm.academicYear).finalsStatus, 'submitted')
+  assert.equal(updatedRows.find(row => row.studentUsername === 'fixture.bob').gradeStatus, 'submitted')
+  const releasedAudits = await audits.find({ branch, subjectCode: 'QA102', studentUsername: 'fixture.carol', action: 'release' }).toArray()
+  assert.deepEqual(releasedAudits.map(audit => audit.period).sort(), ['finals', 'midterm'])
+  await batchTrigger.waitFor({ state: 'hidden' })
+  await registrar.page.getByRole('row').filter({ hasText: oldTerm.academicYear }).waitFor()
+  console.log('PASS bulk release confirms first, scopes subject and term, and audits each released period')
+
+  await subjects.insertOne(subject('fixture.bob', 'QA104', { prelimStatus: 'submitted', finalsStatus: 'submitted' }))
+  await registrar.page.reload()
+  const uncertainBatch = registrar.page.getByRole('button', { name: 'Release all 2 periods for QA104, 2026-2027, 1st Sem' })
+  await uncertainBatch.click()
+  const uncertainRefresh = registrar.page.waitForResponse(res => new URL(res.url()).pathname === '/api/grades/release' && res.request().method() === 'GET')
+  await registrar.page.route('**/api/grades/release', async route => {
+    assert.equal(route.request().method(), 'POST')
+    const response = await route.fetch()
+    assert.equal(response.status(), 200)
+    await route.abort('failed')
+  }, { times: 1 })
+  await releaseDialog.getByRole('button', { name: 'Confirm release' }).click()
+  assert.equal((await uncertainRefresh).status(), 200)
+  await releaseDialog.waitFor({ state: 'hidden' })
+  await registrar.page.waitForFunction(() => document.activeElement?.textContent === 'Release Queue')
+  const committedAfterDisconnect = await subjects.findOne({ code: 'QA104' })
+  assert.equal(committedAfterDisconnect.prelimStatus, 'released')
+  assert.equal(committedAfterDisconnect.finalsStatus, 'released')
+  await uncertainBatch.waitFor({ state: 'hidden' })
+  console.log('PASS bulk release refreshes and moves focus after a committed response is interrupted')
+
+  const deniedLog = await faculty.context.request.get(origin + '/api/admin/moderation')
+  assert.equal(deniedLog.status(), 403)
+  const moderation = await registrar.context.request.get(origin + '/api/admin/moderation')
+  assert.equal(moderation.status(), 200)
+  const { entries } = await moderation.json()
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0].account, studentUsername)
+  assert.equal(entries[0].action, 'flag')
+  assert.equal(Object.hasOwn(entries[0], 'matchedTerms') || Object.hasOwn(entries[0], 'textExcerpt'), false)
+  await db.collection('moderation_logs').insertMany(Array.from({ length: 25 }, () => ({
+    branch, surface: 'profile', ruleId: 'url-restriction', action: 'reject',
+    actorUsername: studentUsername, actorRole: 'student', reviewPending: false, createdAt: new Date(),
+  })))
+  await registrar.page.setViewportSize({ width: 960, height: 600 })
+  await registrar.page.goto(registrar.home + '/announcements')
+  const logTrigger = registrar.page.getByRole('button', { name: 'Moderation log' })
+  await logTrigger.click()
+  const log = registrar.page.getByRole('dialog', { name: 'Moderation decisions' })
+  const older = log.getByRole('button', { name: 'Older decisions' })
+  await older.waitFor()
+  for (const control of [log.getByRole('heading', { name: 'Moderation decisions' }), log.getByRole('button', { name: 'Close' })]) {
+    const bounds = await control.boundingBox()
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 600)
+  }
+  assert.equal(await log.locator('.admin-modal-body').evaluate(el => getComputedStyle(el).overflowY === 'auto' && el.scrollHeight > el.clientHeight), true)
+  await older.click()
+  await log.getByText('Review pending', { exact: true }).waitFor()
+  await registrar.page.waitForFunction(() => document.activeElement?.textContent === 'Close')
+  await registrar.page.keyboard.press('Escape')
+  await log.waitFor({ state: 'hidden' })
+  assert.equal(await logTrigger.evaluate(el => document.activeElement === el), true)
+  console.log('PASS moderation viewer enforces role and branch, excludes legacy content, and restores focus')
+
+  const image = await readFile(resolve('public/aics-campus.jpg'))
+  const imageTitle = 'Closeout fixture announcement'
+  const published = await registrar.context.request.post(origin + '/api/announcements/image', {
+    headers: { origin },
+    multipart: {
+      announcement: JSON.stringify({ title: imageTitle, body: 'Check the notice for campus details.', category: 'academic', priority: 'normal' }),
+      image: { name: 'campus.jpg', mimeType: 'image/jpeg', buffer: image }, imageAlt: 'Campus building',
+    },
+  })
+  assert.equal(published.status(), 200)
+  const created = await db.collection('announcements').findOne({ branch, title: imageTitle })
+  assert.equal(created?.image?.alt, 'Campus building')
+  const delivered = await student.context.request.get(origin + '/api/announcements/image?id=' + created._id)
+  assert.equal(delivered.status(), 200)
+  assert.equal(delivered.headers()['content-type'], 'image/webp')
+  assert.ok((await delivered.body()).length > 0)
+  await student.page.goto(student.home + '/academics?tab=subjects')
+  const downloadPromise = student.page.waitForEvent('download')
+  await student.page.getByRole('button', { name: 'Export PDF' }).click()
+  const pdf = await downloadPromise
+  assert.match(pdf.suggestedFilename(), /\.pdf$/i)
+  assert.equal((await readFile(await pdf.path())).subarray(0, 5).toString(), '%PDF-')
+  console.log('PASS announcement image upload and delivery, and student PDF export')
+
+  for (const [session, key] of [[faculty, 'roster'], [registrar, 'directory']]) {
+    const previous = await (await session.context.request.get(origin + '/api/onboarding/state')).json()
+    assert.equal(previous.version, 2)
+    assert.equal(previous.values[key], true)
+    assert.equal(previous.preferences.welcomeSeen, true)
+  }
+  await student.page.goto(student.home + '/help')
+  await student.page.getByRole('heading', { name: 'Your student guides have been updated' }).waitFor()
+  const previousStudent = await (await student.context.request.get(origin + '/api/onboarding/state')).json()
+  assert.equal(previousStudent.values.profile, true)
+  await student.page.getByRole('button', { name: 'Dismiss update' }).click()
+  await student.page.getByRole('heading', { name: 'Your student guides have been updated' }).waitFor({ state: 'hidden' })
+  console.log('PASS returning staff state carries forward and student tour notice preserves progress')
+
+  for (const [role, { username, completion, steps }] of Object.entries(roleSpecs)) {
+    const guide = await signIn(username, role, { width: 320, height: 480 })
+    await guide.page.goto(guide.home)
+    const welcome = guide.page.getByRole('dialog', { name: /Welcome to AICS/ })
+    await welcome.waitFor()
+    await guide.page.waitForFunction(() => document.querySelector('[data-onboarding-panel=welcome]')?.contains(document.activeElement))
+    assert.equal(await welcome.evaluate(el => getComputedStyle(el).animationName), 'none')
+    await welcome.getByRole('button', { name: 'Show me around' }).click()
+    const tour = guide.page.locator('[data-tour-overlay]')
+    const spotted = tour.locator('[data-tour-spotlight]')
+    const next = tour.getByRole('button', { name: 'Go to the next tour step', exact: true })
+    const back = tour.getByRole('button', { name: 'Go back to the previous tour step', exact: true })
+    const finish = tour.getByRole('button', { name: 'Finish the guided tour', exact: true })
+    async function checkStep(title) {
+      await tour.getByRole('heading', { name: title, exact: true }).waitFor()
+      await spotted.waitFor({ timeout: 10000 }).catch(async error => {
+        const location = await guide.page.evaluate(() => ({
+          path: window.location.pathname, scrollY,
+          target: document.querySelector('[data-tour=admin-directory]')?.getBoundingClientRect().toJSON(),
+          header: document.querySelector('.portal-topbar-layout')?.getBoundingClientRect().toJSON(),
+        }))
+        const disposition = await tour.getAttribute('data-disposition')
+        throw new Error(`${role} · ${title} has no spotlight (${disposition}) at ${JSON.stringify(location)}`, { cause: error })
+      })
+      await guide.page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 4000 }).catch(error => {
+        throw new Error(role + ' · ' + title + ' overflows the short phone viewport', { cause: error })
+      })
+      const bounds = await (await finish.isVisible() ? finish : next).boundingBox()
+      assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= 481, title + ' actions fit the short phone')
+    }
+    await checkStep(steps[0])
+    await next.click()
+    await checkStep(steps[1])
+    await back.click()
+    await checkStep(steps[0])
+    await guide.page.keyboard.press('Escape')
+    await tour.waitFor({ state: 'hidden' })
+    await guide.page.goto(guide.home + '/help')
+    const replay = guide.page.getByRole('button', { name: 'Replay guided tour' })
+    await replay.click()
+    for (const [index, title] of steps.entries()) {
+      await checkStep(title)
+      if (index < steps.length - 1) await next.click()
+    }
+    const finishedTour = guide.page.waitForResponse(res => res.url().endsWith('/api/onboarding/state')
+      && res.request().method() === 'PATCH' && res.request().postDataJSON().updates?.[completion] === true)
+    await finish.click()
+    await tour.waitFor({ state: 'hidden' })
+    await guide.page.waitForFunction(() => document.activeElement?.textContent?.includes('Replay guided tour'))
+    assert.equal((await finishedTour).status(), 200)
+    const progress = guide.context.request.get(origin + '/api/onboarding/state')
+    await guide.page.getByRole('button', { name: 'Resume Getting started' }).click()
+    await guide.page.waitForFunction(() => document.activeElement?.id === 'getting-started-title')
+    const dismiss = guide.page.getByRole('button', { name: 'Dismiss checklist' })
+    const dismissed = guide.page.waitForResponse(res => res.url().endsWith('/api/onboarding/state')
+      && res.request().method() === 'PATCH' && res.request().postDataJSON().preferences?.checklistDismissed === true)
+    await dismiss.click()
+    assert.equal((await dismissed).status(), 200)
+    await guide.page.reload()
+    const restored = await guide.context.request.get(origin + '/api/onboarding/state')
+    assert.equal((await restored.json()).preferences.checklistDismissed, true)
+    await guide.page.getByRole('heading', { name: 'Getting started', exact: true }).waitFor({ state: 'hidden' })
+    const saved = await (await progress).json()
+    assert.equal(saved.values[completion], true)
+    for (const { completion: other } of Object.values(roleSpecs)) if (other !== completion) assert.equal(Object.hasOwn(saved.values, other), false)
+    assert.equal(saved.preferences.welcomeSeen, true)
+    await guide.context.close()
+    console.log('PASS ' + role + ' welcome, all mobile guide steps, replay, focus, reduced motion and separate persisted checklist')
+  }
+
+  if (process.env.WORKFLOW_TEST_TIMING === '1') {
+    assert.ok(useProduction, 'Use a production build for the timing diagnostic.')
+    await student.page.goto(student.home + '/help')
+    for (let run = 1; run <= 3; run++) {
+      const samples = []
+      for (let cycle = 0; cycle < 4; cycle++) {
+        await student.page.getByRole('button', { name: 'Replay guided tour' }).click()
+        await student.page.locator('[data-tour-spotlight]').waitFor()
+        for (let advance = 0; advance < 7; advance++) {
+          const sample = await measureAdvance(student.page, { completionTarget: 'student-tour-replay' })
+          if (cycle > 0) samples.push({ run, ...sample })
+          await delay(200)
+        }
+      }
+      const result = summarizeOrdinaryTimingRun(samples)
+      console.log('Linux timing diagnostic', JSON.stringify({ run, viewport: '1280×900', browser: browser.version(), ...result, samples }))
+    }
+  }
 } finally {
   await browser?.close()
   if (server && server.exitCode === null && server.signalCode === null) {

@@ -395,8 +395,7 @@ export interface MongoNotification {
 // allowlist saves (rule 5 suppressing a would-be match). Clean passes
 // are not logged — there is no rule id or matched term to record.
 // Mirrors the grade_audits convention: branch-scoped, actor-stamped,
-// append-only. An admin review view over this collection is a later
-// epic item.
+// append-only. Admins can read decision metadata for their own branch.
 export type ModerationLogAction = 'allow' | 'reject' | 'flag'
 
 export interface MongoModerationLog {

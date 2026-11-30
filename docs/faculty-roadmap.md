@@ -1,6 +1,6 @@
 # Faculty portal roadmap
 
-Sequenced build order for the faculty portal. Each phase unlocks the next. Status marked as phases land.
+This is the original sequenced build order. Grade release, Previous Records, roster pagination, attendance, schedule and tasks are live. The faculty Announcements page sends section notifications and shows sent history. Campus-wide deck publishing is an admin action. Issue [#31](https://github.com/Hachiiki/AICSPortal/issues/31) records closure of the teaching interaction work.
 
 ## Phase 1: grade release UI
 

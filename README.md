@@ -22,7 +22,7 @@ The app is branch-scoped and multi-tenant: one deployment serves every campus br
 
 | Area | State | Notes |
 | --- | --- | --- |
-| Student portal | Feature complete | All pages live and QA-verified, including profile photo upload. Remaining polish: dark mode toggle (deferred by owner) |
+| Student portal | Feature complete | All pages live and QA-verified, including profile photo upload. Theme controls in Settings → Appearance |
 | Faculty portal | Feature complete | Full teaching loop: encoding, submission, release, task grading, attendance + history, materials, messaging, grouped sent history |
 | Admin portal | Feature complete | Dashboard stats, release queue, cross-branch people directory, professors/events/announcements management, enrollment overrides + payments |
 | Security | Hardened | Session auth + revocation, centralized policy-table authorization with username-keyed teaching ownership (`professorUsername`), scrypt hashing, tiered rate limits, Zod on every route, English + Filipino content moderation, grade audit logs |
@@ -424,7 +424,7 @@ caddy run
 
 ## What's next
 
-- **Dark mode toggle**: CSS infrastructure exists, deferred by the owner
+- **Theme controls**: Light, Dark, System and custom palettes are available in Settings → Appearance
 - **Real face recognition** via face-api.js (the Face ID login is currently a mock convenience layer)
 - **In/Out log** stays a disabled placeholder until a campus entry/exit data source exists
 - **Filipino moderation reviewer sign-off**: a native-speaker pass over the category tags and regional homographs (decision records on the dev branch)

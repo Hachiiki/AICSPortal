@@ -278,8 +278,8 @@ export default function PortalClient({ hasSessionCookie }: { hasSessionCookie: b
         >
           <Suspense fallback={<PortalLoadingStatus />}>
             <PortalWorkspace
-              key={`${branch}:${username}`}
-              onboardingEnabled={portalReady && !redirecting && onboardingReady && role === 'student'}
+              key={`${branch}:${role}:${username}`}
+              onboardingEnabled={portalReady && !redirecting && onboardingReady}
               onReady={handleWorkspaceReady}
               username={username}
               sessionRole={role}

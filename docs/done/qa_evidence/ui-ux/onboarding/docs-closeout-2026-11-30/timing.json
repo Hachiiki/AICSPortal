@@ -1,0 +1,472 @@
+{
+  "sourceTree": "b2a0b6658f022d3112ebe8e1025448cc0be0611c",
+  "recordedOn": "2026-11-30",
+  "scope": "Linux headless Chromium 158.0.8127.0, Node 26.13.1, Next.js 16.4.6 production build, disposable MongoDB 7.0.14 and real portal sessions. Three measured series share a returning student browser context. Each series discards one full warm-up and retains every ordinary sample. The historical Windows and Linux records keep their original dispositions.",
+  "command": "WORKFLOW_TEST_PRODUCTION=1 WORKFLOW_TEST_TIMING=1 node scripts/verify-grade-and-task-workflows.mjs",
+  "browserScenarios": [
+    "#106 confirmed grade scope and faculty-to-registrar-to-student release",
+    "#107 Midterm submits independently of a released Prelim",
+    "#108 rejected request leaves the database intact and All periods respects existing statuses",
+    "#112 Grade History shows only the selected term",
+    "#109 old submissions response cannot replace the active drawer",
+    "#110 failed submissions request displays an error and Retry recovers",
+    "#111 global search reveals and focuses the filtered task",
+    "bulk release confirms first, scopes subject and term, and audits each released period",
+    "bulk release refreshes and moves focus after a committed response is interrupted",
+    "moderation viewer enforces role and branch, excludes legacy content, and restores focus",
+    "announcement image upload and delivery, and student PDF export",
+    "returning staff state carries forward and student tour notice preserves progress",
+    "student welcome, all mobile guide steps, replay, focus, reduced motion and separate persisted checklist",
+    "faculty welcome, all mobile guide steps, replay, focus, reduced motion and separate persisted checklist",
+    "admin welcome, all mobile guide steps, replay, focus, reduced motion and separate persisted checklist"
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "viewport": "1280\u00d7900",
+      "browser": "158.0.8127.0",
+      "complete": {
+        "advances": 21,
+        "p95Ms": 76.4000000001397,
+        "maxMs": 77.5,
+        "medianMs": 63.300000000046566,
+        "draftLimitMs": 100
+      },
+      "ordinary": {
+        "advances": 21,
+        "p95Ms": 76.4000000001397,
+        "maxMs": 77.5,
+        "medianMs": 63.300000000046566,
+        "draftLimitMs": 100
+      },
+      "excluded": [],
+      "samples": [
+        {
+          "run": 1,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 77.5
+        },
+        {
+          "run": 1,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 63.5999999998603
+        },
+        {
+          "run": 1,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 70.5
+        },
+        {
+          "run": 1,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 24.199999999953434
+        },
+        {
+          "run": 1,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 60.9000000001397
+        },
+        {
+          "run": 1,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 63.300000000046566
+        },
+        {
+          "run": 1,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 15.199999999953434
+        },
+        {
+          "run": 1,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 69.69999999995343
+        },
+        {
+          "run": 1,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 30.899999999906868
+        },
+        {
+          "run": 1,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 63.39999999990687
+        },
+        {
+          "run": 1,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 36.9000000001397
+        },
+        {
+          "run": 1,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 63.300000000046566
+        },
+        {
+          "run": 1,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 64
+        },
+        {
+          "run": 1,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 15.5
+        },
+        {
+          "run": 1,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 76.4000000001397
+        },
+        {
+          "run": 1,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 64.5
+        },
+        {
+          "run": 1,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 63.699999999953434
+        },
+        {
+          "run": 1,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 31.800000000046566
+        },
+        {
+          "run": 1,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 61.4000000001397
+        },
+        {
+          "run": 1,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 63.4000000001397
+        },
+        {
+          "run": 1,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 15.199999999953434
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "run": 2,
+      "viewport": "1280\u00d7900",
+      "browser": "158.0.8127.0",
+      "complete": {
+        "advances": 21,
+        "p95Ms": 73.5999999998603,
+        "maxMs": 76,
+        "medianMs": 63.800000000046566,
+        "draftLimitMs": 100
+      },
+      "ordinary": {
+        "advances": 21,
+        "p95Ms": 73.5999999998603,
+        "maxMs": 76,
+        "medianMs": 63.800000000046566,
+        "draftLimitMs": 100
+      },
+      "excluded": [],
+      "samples": [
+        {
+          "run": 2,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 76
+        },
+        {
+          "run": 2,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 64.69999999995343
+        },
+        {
+          "run": 2,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 63.5999999998603
+        },
+        {
+          "run": 2,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 64.80000000004657
+        },
+        {
+          "run": 2,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 65.5999999998603
+        },
+        {
+          "run": 2,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 29.100000000093132
+        },
+        {
+          "run": 2,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 12.600000000093132
+        },
+        {
+          "run": 2,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 73.5999999998603
+        },
+        {
+          "run": 2,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 63.39999999990687
+        },
+        {
+          "run": 2,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 63.800000000046566
+        },
+        {
+          "run": 2,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 65.10000000009313
+        },
+        {
+          "run": 2,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 64.60000000009313
+        },
+        {
+          "run": 2,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 63.300000000046566
+        },
+        {
+          "run": 2,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 14.099999999860302
+        },
+        {
+          "run": 2,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 72
+        },
+        {
+          "run": 2,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 31.300000000046566
+        },
+        {
+          "run": 2,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 63.5
+        },
+        {
+          "run": 2,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 43.60000000009313
+        },
+        {
+          "run": 2,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 64.19999999995343
+        },
+        {
+          "run": 2,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 64.60000000009313
+        },
+        {
+          "run": 2,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 15.199999999953434
+        }
+      ],
+      "status": "PASS"
+    },
+    {
+      "run": 3,
+      "viewport": "1280\u00d7900",
+      "browser": "158.0.8127.0",
+      "complete": {
+        "advances": 21,
+        "p95Ms": 80.20000000018626,
+        "maxMs": 81.5,
+        "medianMs": 55.5999999998603,
+        "draftLimitMs": 100
+      },
+      "ordinary": {
+        "advances": 21,
+        "p95Ms": 80.20000000018626,
+        "maxMs": 81.5,
+        "medianMs": 55.5999999998603,
+        "draftLimitMs": 100
+      },
+      "excluded": [],
+      "samples": [
+        {
+          "run": 3,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 69.5
+        },
+        {
+          "run": 3,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 30.399999999906868
+        },
+        {
+          "run": 3,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 61.5
+        },
+        {
+          "run": 3,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 31.700000000186265
+        },
+        {
+          "run": 3,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 55.5999999998603
+        },
+        {
+          "run": 3,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 32.10000000009313
+        },
+        {
+          "run": 3,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 3.5999999998603016
+        },
+        {
+          "run": 3,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 72.0999999998603
+        },
+        {
+          "run": 3,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 79.60000000009313
+        },
+        {
+          "run": 3,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 81.5
+        },
+        {
+          "run": 3,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 35.39999999990687
+        },
+        {
+          "run": 3,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 57
+        },
+        {
+          "run": 3,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 30.5999999998603
+        },
+        {
+          "run": 3,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 3.7999999998137355
+        },
+        {
+          "run": 3,
+          "from": "student-overview",
+          "to": "student-announcements",
+          "ms": 79.80000000004657
+        },
+        {
+          "run": 3,
+          "from": "student-announcements",
+          "to": "student-academics",
+          "ms": 73.89999999990687
+        },
+        {
+          "run": 3,
+          "from": "student-academics",
+          "to": "student-tasks",
+          "ms": 80.20000000018626
+        },
+        {
+          "run": 3,
+          "from": "student-tasks",
+          "to": "student-events",
+          "ms": 26.5
+        },
+        {
+          "run": 3,
+          "from": "student-events",
+          "to": "student-account",
+          "ms": 59.800000000046566
+        },
+        {
+          "run": 3,
+          "from": "student-account",
+          "to": "student-help",
+          "ms": 29
+        },
+        {
+          "run": 3,
+          "from": "student-help",
+          "to": "completed",
+          "ms": 4.199999999953434
+        }
+      ],
+      "status": "PASS"
+    }
+  ]
+}

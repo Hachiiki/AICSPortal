@@ -238,6 +238,8 @@ The student welcome panel, the student tour with its step draft reviewed by me, 
 **Phase 4: Faculty and admin tours.**
 The same shape for faculty and admin, versioned independently per role, including each role's Getting Started checklist. Acceptance mirrors Phase 3 per role, plus the cross-role check: a change to one role's tour never re-prompts another role.
 
+Developer implementation in [PR #123](https://github.com/Hachiiki/AICSPortal/pull/123) uses the shared onboarding UI and role-specific tours. The faculty and admin checklists move to version 2 to add independent tour completion keys. Previously completed steps carry forward.
+
 **Phase 5: Polish, documentation, and release readiness.**
 Documentation sync in the living docs, the accessibility pass from section 10 re-run, dev-only scaffolding retired, and a release-readiness review. Acceptance: docs match what shipped, and the tree is clean. Porting to `main` is not part of this phase and needs its own authorization.
 

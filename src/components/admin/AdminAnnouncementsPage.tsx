@@ -24,6 +24,8 @@ import {
   type AnnouncementPriority,
 } from '@/lib/aics/announcements'
 import { Modal } from '../portal/Modal'
+import { AdminModerationLog } from './AdminModerationLog'
+import { StaffOnboardingVisit } from '@/components/onboarding/StudentOnboarding'
 import { PortalShell } from '../portal/PortalShell'
 import { EmptyState } from '../portal/EmptyState'
 import { SelectMenu } from '../ui/select-menu'
@@ -93,6 +95,7 @@ const inputClass =
   'w-full h-10 px-3 rounded-lg border border-slate-200 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
 
 export function AdminAnnouncementsPage({ student, onNavigate, onLogout, events, professors, tasks, inbox }: AdminPageProps) {
+  const [showModerationLog, setShowModerationLog] = useState(false)
   const [list, setList] = useState<Announcement[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -337,18 +340,24 @@ export function AdminAnnouncementsPage({ student, onNavigate, onLogout, events, 
       <main className="admin-page space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="admin-page-header flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="admin-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Announcements</h1>
+            <h1 data-tour="admin-announcements" className="admin-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Announcements</h1>
+            <StaffOnboardingVisit dimension="announcements" />
             <p className="text-sm text-slate-500 mt-1">
               Deck posts for this branch, including expired ones. Faculty reach sections through notifications instead.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#153357] text-white text-sm font-semibold hover:bg-[#0f2744]"
-          >
-            <Plus className="w-4 h-4" /> Post announcement
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="min-h-11 rounded-lg px-3 text-sm font-semibold text-link underline-offset-4 hover:underline" onClick={() => setShowModerationLog(true)}>
+              Moderation log
+            </button>
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#153357] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0f2744]"
+            >
+              <Plus className="w-4 h-4" /> Post announcement
+            </button>
+          </div>
         </div>
 
         {/* Filters */}
@@ -683,6 +692,7 @@ export function AdminAnnouncementsPage({ student, onNavigate, onLogout, events, 
           </div>
         </Modal>
       )}
+      {showModerationLog && <AdminModerationLog onClose={() => setShowModerationLog(false)} />}
     </PortalShell>
   )
 }

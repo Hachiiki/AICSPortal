@@ -7,4 +7,4 @@ Tracks [issue #102](https://github.com/Hachiiki/AICSPortal/issues/102). Baseline
 3. Correct dashboard failure handling, announcement dismissal, empty enrollment, sign-out feedback, and attendance interactions.
 4. Verify normal workflows, edge cases, concurrent writes and interruption handling with synthetic records. Run the existing authorization and type checks before review.
 
-The credential-rotation item requires deployment evidence and separate operator handling. Keep the issue open until its status and the fixes are verified. Record verification results in the pull request and issue.
+The credential-rotation item requires deployment evidence and separate operator handling. The 14 code fixes were released in [PR #104](https://github.com/Hachiiki/AICSPortal/pull/104) and synced in [PR #105](https://github.com/Hachiiki/AICSPortal/pull/105). Issue #102 closed. The release deferred BUG-015 demo-credential rotation. Record any later operator verification in the rotation runbook.

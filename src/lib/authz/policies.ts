@@ -338,6 +338,11 @@ export async function can(
     // -----------------------------------------------------------------
     // Admin and shared branch surfaces
     // -----------------------------------------------------------------
+    case 'admin.moderation': {
+      if (action !== 'read' || ctx.actor.role !== 'admin') return deny('role', 'Unauthorized: admin only')
+      return allow()
+    }
+
     case 'admin.directory':
     case 'admin.stats': {
       if (action !== 'read') return deny('role', 'Not supported.')

@@ -17,4 +17,4 @@ Bad: extra writes per save. Need UI to surface it beyond the simple `Audit` colu
 
 ## Status
 
-Accepted. Writes live; read API exists; UI still shows inline audit cell, full log viewer to follow.
+Accepted. The Grade Encoding History drawer reads audit entries for the selected student, subject and term. [Term scoping verification](https://github.com/Hachiiki/AICSPortal/pull/114)

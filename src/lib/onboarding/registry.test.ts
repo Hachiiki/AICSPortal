@@ -28,12 +28,14 @@ describe('onboarding registry shape', () => {
     expect(Object.keys(ONBOARDING_REGISTRY).sort()).toEqual(['admin', 'faculty', 'student'])
   })
 
-  it('every role spec has exactly five state dimensions with unique keys', () => {
+  it('each role has its own tour completion key and unique dimensions', () => {
     for (const spec of [student, faculty, admin]) {
-      expect(spec.dimensions).toHaveLength(5)
       const keys = spec.dimensions.map((d) => d.key)
-      expect(new Set(keys).size).toBe(5)
+      expect(new Set(keys).size).toBe(keys.length)
     }
+    expect(student.dimensions.map(({ key }) => key)).toContain('tour')
+    expect(faculty.dimensions.map(({ key }) => key)).toContain('facultyTour')
+    expect(admin.dimensions.map(({ key }) => key)).toContain('adminTour')
   })
 
   it('every dimension carries a key and a non-empty label', () => {
@@ -159,11 +161,13 @@ describe('carryForward (version carry-forward)', () => {
       values: { password: true, photo: true, announcements: true },
     })
     expect(state.version).toBe(faculty.version)
+    expect(state.values.facultyTour).toBe(false)
     expect(state.values).toEqual({
       password: true,
       profile: false,
       roster: false,
       gradebook: false,
+      facultyTour: false,
       announcements: true,
     })
   })

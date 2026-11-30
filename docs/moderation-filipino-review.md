@@ -162,7 +162,7 @@ Verdict: **"Return for revisions"**, the architecture was judged sound; the ling
 | Run legitimate school-content tests after corrections | corpus revision 2: the review-path class (7 school-content sentences) plus concealment, deceptive-URL and normalization probes. 105/105 |
 | Verify source attribution and license obligations | re-verified: MIT (jromest) and CC-BY-4.0 (LDNOOBW) attribution carried in the dataset header and this record |
 
-Technical checks the verdict asked to verify (not assume): normalization (case folding, homoglyphs, zero-width, separators, corpus-asserted), word boundaries (Filipino affixes via variants, multiword entries, punctuation, corpus-asserted), allowlist concealment (span-containment probes, corpus-asserted), URLs (dot-boundary suffix match; deceptive hosts corpus-asserted), audit logs (moderation_logs rows verified route-level; an admin reader view is future work, retention policy undefined, noted), error handling (dirty writes 422 with no persistence, clean writes persist, route-asserted).
+Technical checks the verdict asked to verify (not assume): normalization (case folding, homoglyphs, zero-width, separators, corpus-asserted), word boundaries (Filipino affixes via variants, multiword entries, punctuation, corpus-asserted), allowlist concealment (span-containment probes, corpus-asserted), URLs (dot-boundary suffix match; deceptive hosts corpus-asserted), audit logs (moderation_logs rows verified route-level; admins can open the branch-scoped Moderation log from Announcements; retention policy and native-speaker sign-off remain open), error handling (dirty writes 422 with no persistence, clean writes persist, route-asserted).
 
 ## 11. Remaining native-speaker verification (the open sign-off surface)
 

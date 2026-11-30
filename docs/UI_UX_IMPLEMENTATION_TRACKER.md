@@ -63,7 +63,7 @@ Acceptance gates (every fix): `npm run lint` clean in touched files, `npm run bu
 
 ## Current phase
 
-Phase 3 regression fix: #29 sticky-header offset in progress; all audit items otherwise done.
+The tracked fixes are complete. The owner confirmed the sticky-header offset fix and closed [issue #29](https://github.com/Hachiiki/AICSPortal/issues/29#issuecomment-5634864174).
 
 ## Completed fixes
 
@@ -85,16 +85,8 @@ Phase 3 regression fix: #29 sticky-header offset in progress; all audit items ot
 
 - None. All high-priority audit items done (#16, #17, #19, #20).
 
-## Risks / blockers
+## Verification records
 
-- Manual browser verification (keyboard pass, 390x844 mobile check, screenshots) deferred by owner until all fixes land; issues closed on code + lint + build verification.
-- Browser smoke check (2026-09-11, dev server + headless Chromium, student demo session) verified live: skip link first Tab stop and activates to `#main-content`; login `focus-visible` border `#1769AA` + 3px ring; sidebar footer computes to `slate-500`; bottom-right error toast fires on failed login; DELETE un-mark API returns 200; login panel radius 28px top at 390px; L2 mailto href correct. Not verifiable without a faculty session: grade-encoding inputs/table, Fill/Submit modals, Undo toast click-through, announcement dismissal flow.
-- No unit test runner (`npm test` does not exist). Verification = `npm run lint` + `npm run build` + deferred manual check.
-- #17 + M2 overlap on sticky table work; implement sticky once to satisfy both.
-- M2-M8/L1-L5 now have child issues (#21-#28, created 2026-09-11 with verified line refs; M5 corrected: Topbar bell already 36px and out of scope).
-
-## Next recommended issue
-
-None pending. Finish #29, then push + owner batch verification.
-
-None. Every audit item (H1–H4, M1–M8, L1–L5) is implemented and its child issue closed (#16–#28, epic checklist fully ticked). Remaining: owner batch verification (browser pass + screenshots) and push.
+- The September audit browser smoke covered student skip-link and focus behavior, sign-in errors, and a small phone viewport. Issue #29 records separate faculty Grade Encoding browser verification and owner confirmation.
+- Later mobile releases added layout and workflow checks for [students](https://github.com/Hachiiki/AICSPortal/pull/95), [faculty](https://github.com/Hachiiki/AICSPortal/pull/99), and [admins](https://github.com/Hachiiki/AICSPortal/pull/115). The runs and their coverage limits are in those PRs.
+- Current CI runs the browser, unit, lint and build checks listed in [the active workflow](../.github/workflows/ci.yml).

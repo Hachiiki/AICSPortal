@@ -481,9 +481,11 @@ were re-run at the final commit `9bbcdda` before pushing (the amended
   `scripts/theme/phase2-2d-focus.mjs` (isolated server on port 4305;
   committed with this evidence bundle).
 
-## Pending / exact next step
+## Historical checkpoint and next steps
 
-Current onboarding next step, 2026-11-06: Phase 2 milestone is done by owner amendment. Proceed within the authorized Phase 3 student scope; keep the four non-blocking I2/A3 follow-ups in TODO.md. The earlier onboarding Phase 2 stop below is historical and superseded for onboarding by this decision. The separate dark-theme stop remains in effect.
+Subsequent release records supersede the old stop lines for the work they shipped. See [the theme release](https://github.com/Hachiiki/AICSPortal/pull/93), [theme tokens](dark-theme-tokens.md), and [the current development closeout](plans/docs-closeout.md).
+
+Onboarding status as of 2026-11-06: Phase 2 milestone is done by owner amendment. Proceed within the authorized Phase 3 student scope; keep the four non-blocking I2/A3 follow-ups in TODO.md. The earlier onboarding Phase 2 stop below is historical and superseded for onboarding by this decision. The separate dark-theme work was stopped at that checkpoint and later shipped in PR #93.
 
 - **Onboarding Phase 2 is the exact next step (authorized 2026-10-29):
   the in-house tour engine, the dev-only synthetic tour, and the
