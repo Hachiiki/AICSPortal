@@ -67,6 +67,7 @@ export type AuthzResource =
   | { kind: 'notification.send'; sectionKeys: string[]; branch?: string }
   | { kind: 'notification.cleanup' }
   // admin and shared branch surfaces
+  | { kind: 'admin.moderation' }
   | { kind: 'admin.directory' }
   | { kind: 'admin.stats' }
   | { kind: 'admin.enrollment' }
@@ -123,6 +124,7 @@ export const RESOURCE_KINDS: readonly ResourceKind[] = [
   'notification.outbox',
   'notification.send',
   'notification.cleanup',
+  'admin.moderation',
   'admin.directory',
   'admin.stats',
   'admin.enrollment',

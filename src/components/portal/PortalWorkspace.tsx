@@ -119,7 +119,7 @@ export default function PortalWorkspace({ onboardingEnabled, onReady, ...props }
   useEffect(() => { onReady() }, [onReady])
 
   return (
-    <StudentOnboardingProvider student={props.student} enabled={onboardingEnabled}>
+    <StudentOnboardingProvider student={props.student} enabled={onboardingEnabled && !!props.student && (props.student.role ?? 'student') === props.sessionRole}>
       <StudentDataWrapper {...props} />
     </StudentOnboardingProvider>
   )

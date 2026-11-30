@@ -16,6 +16,7 @@ import {
   type SentNotificationGroup,
 } from '@/lib/aics/notifications'
 import { useFacultyRows } from '@/lib/aics/use-faculty-rows'
+import { StaffOnboardingVisit } from '@/components/onboarding/StudentOnboarding'
 import { PortalShell } from '../portal/PortalShell'
 import { DashboardSkeleton } from '../portal/Skeleton'
 
@@ -191,7 +192,8 @@ export function FacultyAnnouncementsPage({
     >
       <main className="faculty-page px-4 sm:px-6 lg:px-8 py-6 lg:py-8 space-y-6">
         <div>
-          <h1 className="faculty-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Announcements</h1>
+          <h1 data-tour="faculty-announcements" className="faculty-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Announcements</h1>
+          <StaffOnboardingVisit dimension="announcements" />
           <p className="text-sm text-slate-500 mt-1">
             Notify your sections. Messages land in each student&apos;s bell inbox, never in the main announcement deck.
           </p>

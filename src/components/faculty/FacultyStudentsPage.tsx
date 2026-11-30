@@ -26,6 +26,7 @@ import type { Task } from '@/lib/aics/tasks'
 import type { NotificationInbox } from '@/lib/aics/notifications'
 import type { Announcement } from '@/lib/aics/announcements'
 import type { FacultyMember, FacultyStudent } from '@/lib/aics/faculty'
+import { StaffOnboardingVisit } from '@/components/onboarding/StudentOnboarding'
 import { PortalShell } from '../portal/PortalShell'
 import { EmptyState } from '../portal/EmptyState'
 import { Modal } from '../portal/Modal'
@@ -539,7 +540,8 @@ export function FacultyStudentsPage({
               <button onClick={() => onNavigate('dashboard')} className="inline-flex items-center gap-2 text-sm font-semibold text-link hover:text-link-strong mb-3 max-sm:hidden">
                 <ChevronLeft className="w-4 h-4" /> Back to Dashboard
               </button>
-              <h1 className="faculty-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">My Classes</h1>
+              <h1 data-tour="faculty-roster" className="faculty-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">My Classes</h1>
+              <StaffOnboardingVisit dimension="roster" />
               <p className="text-sm text-slate-500 mt-1">{faculty.semester} • AY {faculty.academicYear} - <span className="font-medium text-slate-900">{sections.length} classes</span> • <span className="font-medium text-slate-900">{totalStudents} students</span></p>
             </div>
             <div className="flex flex-wrap gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-[auto_minmax(0,1fr)] max-[19rem]:grid-cols-1">

@@ -29,7 +29,7 @@ import { assembleEntrance, useAssembleReveal } from './assemble-entrance'
 import { CookieSettingsButton } from '@/components/legal/CookieSettingsButton'
 import { LEGAL, POLICY_PAGES } from '@/lib/legal/site'
 import { useStudentOnboarding } from '@/components/onboarding/StudentOnboarding'
-import { getStudentTourUpdate } from '@/lib/onboarding/student-client'
+import { getOnboardingTourUpdate } from '@/lib/onboarding/student-client'
 import { DialogPanel } from './DialogPanel'
 
 const PROFILE_SPRING = { type: 'spring', stiffness: 350, damping: 28, mass: 0.84 } as const
@@ -68,7 +68,7 @@ function NavButton({
 }) {
   const Icon = item.icon
   const onboarding = useStudentOnboarding()
-  const pendingUpdate = item.view === 'help' && onboarding && getStudentTourUpdate(onboarding.state).pending
+  const pendingUpdate = item.view === 'help' && onboarding && getOnboardingTourUpdate(onboarding.state, onboarding.role).pending
   const animateRow = useAnimationPreferences().mode === 'full' && mobileProfile
 
   // --- Disabled / "coming soon" state ---
@@ -100,7 +100,7 @@ function NavButton({
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      aria-label={pendingUpdate ? `${item.label}, student tour update available` : undefined}
+      aria-label={pendingUpdate ? `${item.label}, ${onboarding.role} tour update available` : undefined}
       data-tour={`nav-${item.view}`}
       variants={animateRow ? PROFILE_ROW : undefined}
       whileTap={animateRow ? { scale: 0.97 } : undefined}

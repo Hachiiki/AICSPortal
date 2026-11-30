@@ -16,6 +16,8 @@ interface ModalProps {
   initialFocusRef?: { current: HTMLElement | null }
   /** Keep the header and actions visible while long forms scroll on phones. */
   mobileScrollable?: boolean
+  /** Keep the title and actions visible when content is taller than the dialog. */
+  scrollableBody?: boolean
 }
 
 const FOCUSABLE =
@@ -34,6 +36,7 @@ export function Modal({
   maxWidthClass = 'max-w-lg',
   initialFocusRef,
   mobileScrollable = false,
+  scrollableBody = false,
 }: ModalProps) {
   const titleId = useId()
   const descId = useId()
@@ -109,9 +112,9 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
-        className={`relative bg-surface rounded-2xl shadow-2xl ${maxWidthClass} w-full overflow-hidden outline-none ${mobileScrollable ? 'admin-modal' : ''}`}
+        className={`relative bg-surface rounded-2xl shadow-2xl ${maxWidthClass} w-full overflow-hidden outline-none ${mobileScrollable ? 'admin-modal' : ''} ${scrollableBody ? 'flex max-h-[calc(100dvh-2rem)] flex-col' : ''}`}
       >
-        <div className="px-6 py-4 border-b border-slate-100">
+        <div className="shrink-0 px-6 py-4 border-b border-slate-100">
           <h3 id={titleId} className="font-bold">
             {title}
           </h3>
@@ -122,8 +125,8 @@ export function Modal({
           ) : null}
           {headerExtra}
         </div>
-        <div className="admin-modal-body px-6 py-4 space-y-3">{children}</div>
-        <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-2">{footer}</div>
+        <div className={`admin-modal-body px-6 py-4 space-y-3 ${scrollableBody ? 'min-h-0 overflow-y-auto overscroll-contain' : ''}`}>{children}</div>
+        <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex justify-end gap-2">{footer}</div>
       </div>
     </div>
   )
