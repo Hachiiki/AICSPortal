@@ -21,6 +21,7 @@ import { getPrimaryNav } from '@/lib/aics/nav-config'
 import type { View } from '@/lib/aics/types'
 import { usePhoneViewport } from '@/lib/aics/use-phone-viewport'
 import { DashboardWelcome } from '../portal/AcademicHeader'
+import { StaffOnboardingVisit, StudentGettingStarted } from '@/components/onboarding/StudentOnboarding'
 import { PortalShell } from '../portal/PortalShell'
 import { EmptyState } from '../portal/EmptyState'
 import type { AdminPageProps } from './admin-props'
@@ -164,7 +165,7 @@ function AdminMobileOverview({ stats, firstName }: { stats: StatsResponse | null
   ] : []
   return (
     <div className="student-dashboard-hero sm:hidden" data-portal-motion-group>
-      <DashboardWelcome firstName={firstName}>
+      <DashboardWelcome firstName={firstName} tour="admin-overview">
         Admin dashboard
       </DashboardWelcome>
       {stats && (
@@ -323,13 +324,14 @@ export function AdminDashboardPage({ student, onNavigate, onLogout, events, prof
       <main className="admin-dashboard sm:space-y-6 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
         <AdminMobileOverview stats={loading || error ? null : stats} firstName={student.firstName} />
         <div className="hidden sm:block">
-          <h1 className="text-2xl font-bold tracking-tight text-balance text-slate-900">Admin Dashboard</h1>
+          <h1 data-tour="admin-overview" className="text-2xl font-bold tracking-tight text-balance text-slate-900">Admin Dashboard</h1>
           <p className="text-sm text-slate-500 mt-1">
             School-wide snapshot across every branch — enrollment, grades, and collections.
           </p>
         </div>
 
         <div className="admin-dashboard-panel student-dashboard-panel max-sm:px-4 sm:space-y-6">
+          <StudentGettingStarted />
           {loading ? (
             <div className="bg-surface rounded-xl border border-slate-200 shadow-sm px-6 py-12 text-center">
               <Loader2 className="w-6 h-6 animate-spin text-slate-400 mx-auto mb-3" />
@@ -351,6 +353,7 @@ export function AdminDashboardPage({ student, onNavigate, onLogout, events, prof
             </div>
           ) : (
             <>
+              <StaffOnboardingVisit dimension="stats" />
               <AdminManagement releaseBranch={releaseBranch} onNavigate={onNavigate} />
               {phone && <AdminUpdates stats={stats} onNavigate={onNavigate} />}
               {/* Headline stat cards */}

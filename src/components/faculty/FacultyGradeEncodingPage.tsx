@@ -12,6 +12,7 @@ import type { NotificationInbox } from '@/lib/aics/notifications'
 import { SelectMenu } from '../ui/select-menu'
 import type { Announcement } from '@/lib/aics/announcements'
 import type { FacultyMember, FacultyStudent } from '@/lib/aics/faculty'
+import { StaffOnboardingVisit } from '@/components/onboarding/StudentOnboarding'
 import { PortalShell } from '../portal/PortalShell'
 import { Modal } from '../portal/Modal'
 import { RemarksBadge } from '../portal/RemarksBadge'
@@ -379,7 +380,8 @@ export function FacultyGradeEncodingPage({ student, onNavigate, onLogout, events
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <button onClick={() => onNavigate('dashboard')} className="inline-flex items-center gap-2 text-sm font-semibold text-link hover:text-link-strong mb-3 max-sm:hidden"><ChevronLeft className="w-4 h-4" /> Back to Dashboard</button>
-              <h1 className="faculty-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Grade Encoding</h1>
+              <h1 data-tour="faculty-gradebook" className="faculty-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Grade Encoding</h1>
+              <StaffOnboardingVisit dimension="gradebook" />
               <p className="text-sm text-slate-500 mt-1">{faculty.semester} • AY {faculty.academicYear} • Prelim / Midterm / Finals → final auto-computed (INC = 0)</p>
             </div>
             <div className="hidden sm:flex items-center gap-1 p-1 rounded-full bg-slate-50 border border-slate-200 shadow-sm self-center">

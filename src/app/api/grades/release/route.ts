@@ -9,7 +9,9 @@ import { exportPendingGradeAudits, gradeReleaseAudit, pendingAuditFilter } from 
 import type { GradePeriodStatus, MongoSubject } from '@/lib/mongodb/types'
 
 // ---- Zod input schema (the only place release input is shaped) ----
-const gradeReleaseSchema = z.object({
+const periods = ['prelim', 'midterm', 'finals'] as const
+const periodSchema = z.enum(periods, { error: 'Invalid request shape.' })
+const gradeReleaseFields = z.object({
   branch: z.string({ error: 'Branch and subjectCode are required.' }).min(1, {
     message: 'Branch and subjectCode are required.',
   }),
@@ -20,7 +22,8 @@ const gradeReleaseSchema = z.object({
   semester: z.string().optional(),
   // Only real periods pass; garbage no longer falls through to the
   // release-all-periods path (old lenient behavior).
-  period: z.enum(['prelim', 'midterm', 'finals'], { error: 'Invalid request shape.' }).optional(),
+  period: periodSchema.optional(),
+  periods: z.array(periodSchema).min(2).max(3).optional(),
   // FIX-H1a (C3.3): 'unrelease' is the admin correction path — released
   // -> submitted, audited. Omitted or 'release' keeps the default
   // forward transition; existing callers are unchanged (issue #58).
@@ -28,8 +31,12 @@ const gradeReleaseSchema = z.object({
   // Legacy spoof-check field; identity always comes from the session.
   performedBy: z.string().optional(),
 })
+const gradeReleaseSchema = gradeReleaseFields.refine(({ period, periods: batch, academicYear, semester, action }) =>
+  !batch || (!period && action !== 'unrelease' && !!academicYear?.trim() && !!semester?.trim() && new Set(batch).size === batch.length),
+  { error: 'Choose distinct submitted periods for a single subject and term.' }
+)
 
-const auditRetrySchema = gradeReleaseSchema.pick({ branch: true, performedBy: true })
+const auditRetrySchema = gradeReleaseFields.pick({ branch: true, performedBy: true })
 
 // POST /api/grades/release
 // Body: { branch, subjectCode, academicYear, semester, period?, action?, performedBy }
@@ -113,11 +120,9 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
-const periods = ['prelim', 'midterm', 'finals'] as const
-
 export async function POST(request: NextRequest) {
   try {
-    const { branch, subjectCode, academicYear, semester, period, action, performedBy } =
+    const { branch, subjectCode, academicYear, semester, period, periods: batch, action, performedBy } =
       await parseBody(request, gradeReleaseSchema)
     const releaseAction = action === 'unrelease' ? 'unrelease' : 'release'
     const { ctx } = await requireCan(
@@ -136,19 +141,20 @@ export async function POST(request: NextRequest) {
     }
     const from: GradePeriodStatus = releaseAction === 'release' ? 'submitted' : 'released'
     const to = releaseAction === 'release' ? 'released' : 'submitted'
-    const selected: readonly (typeof periods)[number][] = period ? [period] : periods
+    const selected = batch ?? (period ? [period] : periods)
+    const includeLegacy = !period && !batch
     const statusKeys = { prelim: 'prelimStatus', midterm: 'midtermStatus', finals: 'finalsStatus' } as const
     const statusFilters: Record<string, GradePeriodStatus | null>[] =
       selected.map((item) => ({ [statusKeys[item]]: from }))
-    if (!period) {
+    if (includeLegacy) {
       statusFilters.push({ prelimStatus: null, midtermStatus: null, finalsStatus: null, gradeStatus: from })
     }
     const candidates: MongoSubject[] = await subjects.find({ ...query, $or: statusFilters }).toArray()
     const performedAt = new Date()
     const writes = candidates.map((row) => {
-      const legacy = !period && periods.every((item) => row[statusKeys[item]] == null)
+      const legacy = includeLegacy && periods.every((item) => row[statusKeys[item]] == null)
       const affected = selected.filter((item) => (legacy ? row.gradeStatus : row[statusKeys[item]]) === from)
-      const statusSnapshot = Object.fromEntries(periods.map((item) => [
+      const statusSnapshot = Object.fromEntries((batch ? affected : periods).map((item) => [
         statusKeys[item], row[statusKeys[item]] ?? null,
       ]))
       const affectedValues = Object.fromEntries(affected.map((item) => [item, row[item] ?? null]))
@@ -180,8 +186,13 @@ export async function POST(request: NextRequest) {
     const operation = releaseAction === 'release' ? 'released to students' : 'unreleased for correction'
     return NextResponse.json({
       ok: true,
-      message: result.modifiedCount + ' grade(s) ' + operation + '.',
+      message: batch
+        ? result.modifiedCount > 0
+          ? `Submitted periods released on ${result.modifiedCount} enrollment record(s).`
+          : 'No submitted periods were released.'
+        : result.modifiedCount + ' grade(s) ' + operation + '.',
       modifiedCount: result.modifiedCount,
+      ...(batch ? { skippedCount: writes.length - result.modifiedCount } : {}),
       ...(auditWarning ? { auditWarning } : {}),
     })
   } catch (err) {

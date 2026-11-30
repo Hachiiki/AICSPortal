@@ -14,6 +14,7 @@ import { PortalShell } from '../portal/PortalShell'
 import { AcademicAnnouncements, DashboardSummary, DashboardWelcome } from '../portal/AcademicHeader'
 import { DashboardLayout, DashboardSubjectsCard } from '../portal/DashboardLayout'
 import { TodayGlance } from '../portal/TodayGlance'
+import { StudentGettingStarted } from '@/components/onboarding/StudentOnboarding'
 import { DashboardSkeleton } from '../portal/Skeleton'
 
 interface FacultyDashboardProps {
@@ -79,7 +80,7 @@ export function FacultyDashboard({
     <PortalShell student={student} active="dashboard" onNavigate={onNavigate} onLogout={onLogout}
       events={events} professors={professors} tasks={tasks} facultyData={facultyData} inbox={inbox}>
       <DashboardLayout
-        welcome={<DashboardWelcome firstName={faculty.firstName} semester={faculty.semester} academicYear={faculty.academicYear}>
+        welcome={<DashboardWelcome tour="faculty-overview" firstName={faculty.firstName} semester={faculty.semester} academicYear={faculty.academicYear}>
           {student.program && <><span className="sm:hidden">{student.programShort || student.program}</span><span className="hidden sm:inline">{student.program}</span></>}
         </DashboardWelcome>}
         summary={<DashboardSummary title="Teaching summary" semester={faculty.semester} academicYear={faculty.academicYear}
@@ -92,6 +93,7 @@ export function FacultyDashboard({
         />}
         today={<TodayGlance faculty courses={myCourses} sessions={mySessions} announcements={announcements} announcementReadIds={announcementReadIds} onNavigate={onNavigate} />}
       announcements={<AcademicAnnouncements student={student} announcements={announcements} announcementReadIds={announcementReadIds} status={announcementsStatus} />}
+        gettingStarted={<StudentGettingStarted />}
         subjects={<TeachingSubjects subjects={subjects} />}
         detailsLabel="View my classes"
         onDetails={() => onNavigate('my-students')}

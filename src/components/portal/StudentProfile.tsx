@@ -78,8 +78,8 @@ export function StudentProfile({ student, onNavigate, onLogout, events, professo
   const [contentReady, setContentReady] = useState(false)
   const reviewEnd = useRef<HTMLDivElement>(null)
   const { route } = usePortalRoute()
-  useDestinationFocus('profile-review-start', route.view === 'profile' && !isFaculty)
-  useProfileReview(reviewEnd, contentReady && !isFaculty && !showCOE && !showIDDialog)
+  useDestinationFocus('profile-review-start', route.view === 'profile' && (!isFaculty || route.focus === 'profile'))
+  useProfileReview(reviewEnd, contentReady && !showCOE && !showIDDialog)
 
   const totalUnits = student.subjects.reduce((sum, s) => sum + s.units, 0)
   const submittedDocs = student.documents.filter((d) => d.submitted).length
