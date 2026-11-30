@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, test } from 'bun:test'
+import { beforeEach, expect, mock, spyOn, test } from 'bun:test'
 import { computeStatus, type Task } from '../../src/lib/aics/tasks'
 import { persistAnnouncementMarks } from '../../src/lib/aics/announcements'
 import { requestPortalSignOut } from '../../src/lib/aics/use-student-data'
@@ -50,6 +50,8 @@ const { POST: saveAttendance } = await import('../../src/app/api/attendance/rout
 const { GET: readReleaseQueue, POST: releaseGrade, PATCH: retryGradeAudits } = await import('../../src/app/api/grades/release/route')
 const { GET: readStudentTasks, POST: postTask, PATCH: toggleTask } = await import('../../src/app/api/tasks/route')
 const { GET: readFacultyTasks } = await import('../../src/app/api/faculty/tasks/route')
+const { GET: readMaterials } = await import('../../src/app/api/materials/route')
+const { GET: readMaterialFile } = await import('../../src/app/api/materials/[id]/file/route')
 
 function request(method: string, body?: unknown, path = '/') {
   const req = new Request(new URL(path, 'http://localhost.invalid/'), {
@@ -59,6 +61,66 @@ function request(method: string, body?: unknown, path = '/') {
   })
   return Object.assign(req, { nextUrl: new URL(req.url) }) as any
 }
+
+const materialId = '100000000000000000000125'
+const materialUrl = 'https://res.cloudinary.com/material-fixture/raw/upload/notes.txt'
+const materialRecord = {
+  _id: materialId, kind: 'file', subjectCode, title: 'Class notes', uploadedAt: new Date('2026-11-30'),
+  uploadedBy: actor.username, url: materialUrl, assetId: 'verified-fixture', assetCloud: 'material-fixture',
+}
+
+test('the student materials list returns a portal URL and infers the format of older uploads', async () => {
+  const role = actor.role
+  actor.role = 'student'
+  collection.set('subjects', { find: () => cursor([{ code: subjectCode }]) })
+  collection.set('materials', { find: () => ({ ...cursor([materialRecord]), limit() { return this } }) })
+  try {
+    const result = await readMaterials(request('GET', undefined, '/api/materials'))
+    expect(result.status).toBe(200)
+    const body = await result.json()
+    expect(body.materials).toMatchObject([{ url: `/api/materials/${materialId}/file`, format: 'txt' }])
+    expect(JSON.stringify(body)).not.toContain(materialUrl)
+  } finally {
+    actor.role = role
+  }
+})
+
+test('material bytes require an enrollment in the active branch and term and use a private response', async () => {
+  const role = actor.role
+  actor.role = 'student'
+  const branch = actor.branch
+  const { academicYear, semester, username } = actor
+  let enrolled = false
+  collection.set('materials', {
+    findOne: async (filter: unknown) => {
+      expect(filter).toMatchObject({ branch, kind: 'file', deletedAt: null, 'term.academicYear': academicYear, 'term.semester': semester })
+      return materialRecord
+    },
+  })
+  collection.set('subjects', {
+    findOne: async (filter: unknown) => {
+      expect(filter).toEqual({ branch, academicYear, semester, studentUsername: username, code: subjectCode })
+      return enrolled ? { _id: 'course' } : null
+    },
+  })
+  const upstream = spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Class notes', { headers: { 'Content-Type': 'application/octet-stream' } }))
+  const getFile = () => readMaterialFile(request('GET'), { params: Promise.resolve({ id: materialId }) })
+  try {
+    expect((await getFile()).status).toBe(404)
+    expect(upstream).not.toHaveBeenCalled()
+    enrolled = true
+    const response = await getFile()
+    expect(upstream).toHaveBeenCalledWith(new URL(materialUrl), expect.objectContaining({ redirect: 'error' }))
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+    expect(response.headers.get('Content-Disposition')).toContain('Class%20notes.txt')
+    expect(response.headers.get('Content-Type')).toBe('text/plain; charset=utf-8')
+    expect(await response.text()).toBe('Class notes')
+  } finally {
+    actor.role = role
+    upstream.mockRestore()
+  }
+})
 
 beforeEach(() => {
   collection.clear()
