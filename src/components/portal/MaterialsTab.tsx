@@ -1,11 +1,13 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { FolderOpen, FileText, Link2, ExternalLink } from 'lucide-react'
+import { FolderOpen, FileText, Link2, ExternalLink, BookOpen } from 'lucide-react'
 import type { Student } from '@/lib/aics/types'
+import { formatMaterialBytes } from '@/lib/aics/material-files'
 import { TasksSkeleton } from './Skeleton'
 import { EmptyState } from './EmptyState'
+import { MaterialViewer } from './MaterialViewer'
 
 // ============================================================
 //  MaterialsTab — the "Materials" mini-tab inside Academics.
@@ -26,16 +28,14 @@ export interface MaterialItem {
   uploadedBy: string
 }
 
-function formatBytes(bytes: number | null): string | null {
-  if (bytes === null || bytes === undefined) return null
-  if (bytes < 1024) return `${bytes}\u00a0B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}\u00a0KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)}\u00a0MB`
-}
+const openClass = 'col-start-2 inline-flex min-h-[44px] shrink-0 items-center gap-[6px] justify-self-end student-control rounded-lg border border-slate-200 bg-surface px-[12px] py-1.5 text-xs font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link-strong sm:min-h-8'
 
 export function MaterialsTab({ student }: { student: Student }) {
   const [materials, setMaterials] = useState<MaterialItem[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [openMaterial, setOpenMaterial] = useState<MaterialItem | null>(null)
+  const openButton = useRef<HTMLButtonElement>(null)
+  const materialsHeading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -73,7 +73,7 @@ export function MaterialsTab({ student }: { student: Student }) {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="sm:space-y-6">
       <div>
-        <h2 className="sr-only text-lg font-semibold text-slate-900 sm:not-sr-only">Materials</h2>
+        <h2 ref={materialsHeading} tabIndex={-1} className="sr-only text-lg font-semibold text-slate-900 sm:not-sr-only">Materials</h2>
         <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Files and links your teachers posted for this term</p>
       </div>
 
@@ -105,19 +105,28 @@ export function MaterialsTab({ student }: { student: Student }) {
                         <p className="student-item-title text-sm font-medium text-slate-900 break-words">{m.title}</p>
                         <p className="student-text-detail text-xs text-slate-500">
                           {new Date(m.uploadedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                          {formatBytes(m.bytes) ? ` • ${formatBytes(m.bytes)}` : ''}
+                          {formatMaterialBytes(m.bytes) ? ` • ${formatMaterialBytes(m.bytes)}` : ''}
                           {m.format ? ` • ${m.format.toUpperCase()}` : ''}
                         </p>
                       </div>
-                      <a
-                        href={m.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="col-start-2 inline-flex min-h-[44px] shrink-0 items-center gap-[6px] justify-self-end student-control rounded-lg border border-slate-200 bg-surface px-[12px] py-1.5 text-xs font-medium hover:bg-slate-50 sm:min-h-8"
-                        aria-label={`Open ${m.title} in a new tab`}
-                      >
-                        <ExternalLink className="size-[14px]" /> Open
-                      </a>
+                      {m.kind === 'file' ? (
+                        <button
+                          type="button"
+                          className={openClass}
+                          aria-label={`Open ${m.title}`}
+                          aria-haspopup="dialog"
+                          onClick={(event) => {
+                            openButton.current = event.currentTarget
+                            setOpenMaterial(m)
+                          }}
+                        >
+                          <BookOpen className="size-[14px]" aria-hidden="true" /> Open
+                        </button>
+                      ) : (
+                        <a href={m.url} target="_blank" rel="noopener noreferrer" className={openClass} aria-label={`Open ${m.title} in a new tab`}>
+                          <ExternalLink className="size-[14px]" aria-hidden="true" /> Open
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -125,6 +134,14 @@ export function MaterialsTab({ student }: { student: Student }) {
             )
           })}
         </div>
+      )}
+      {openMaterial && (
+        <MaterialViewer
+          material={openMaterial}
+          subjectTitle={currentSubjects.find((subject) => subject.code === openMaterial.subjectCode)?.title}
+          close={() => setOpenMaterial(null)}
+          restoreFocus={() => (openButton.current?.isConnected ? openButton.current : materialsHeading.current)?.focus({ preventScroll: true })}
+        />
       )}
     </motion.div>
   )

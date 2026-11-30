@@ -1,0 +1,27 @@
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+}
+
+.textLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  user-select: text;
+  transform-origin: 0 0;
+}
+
+/* The PDF.js text layer positions glyphs with these custom properties. */
+.textLayer span {
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size, 1) * var(--font-height, 0));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size, 1)));
+}
+
+.textLayer ::selection {
+  background: rgb(37 99 235 / 30%);
+}

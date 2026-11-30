@@ -20,6 +20,7 @@ export function continueWithSecurityHeaders(request: NextRequest) {
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
     `connect-src 'self' https://api.cloudinary.com https://vitals.vercel-insights.com https://va.vercel-scripts.com${development ? ' ws: wss:' : ''}`,
+    ...(pathname.startsWith('/portal/') ? ["worker-src 'self'"] : []),
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'none'",

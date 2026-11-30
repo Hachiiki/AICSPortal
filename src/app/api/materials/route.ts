@@ -8,7 +8,9 @@ import { moderateContent } from '@/lib/moderation'
 import { HttpError } from '@/lib/http'
 import type { MongoMaterial } from '@/lib/mongodb/types'
 import { spoofCheck } from '@/lib/session'
+import { materialFilePath } from '@/lib/aics/material-files'
 import { cloudinaryEnv, isPortalCloudUrl, MATERIALS_MAX_BYTES, materialUploadsConfigured, safeHttpUrl, uploadTokenSchema, verifyUploadedAsset, verifyUploadGrant } from './cloudinary'
+import { materialFormatFromRecord, materialSubjectScope } from './read'
 
 // ============================================================
 //  Materials API — GET /api/materials?username=
@@ -19,17 +21,18 @@ import { cloudinaryEnv, isPortalCloudUrl, MATERIALS_MAX_BYTES, materialUploadsCo
 //  faculty see materials for the subjects they teach this term.
 // ============================================================
 
-function toClient(d: MongoMaterial) {
+function toClient(d: MongoMaterial, studentView = false) {
   const url = safeHttpUrl(d.url)
   if (!url) return null
+  const id = d._id?.toString() || ''
   return {
-    _id: d._id?.toString() || '',
+    _id: id,
     subjectCode: d.subjectCode,
     title: d.title,
     kind: d.kind,
-    url: url.href,
+    url: studentView && d.kind === 'file' ? materialFilePath(id) : url.href,
     bytes: d.bytes ?? null,
-    format: d.format ?? null,
+    format: studentView && d.kind === 'file' ? materialFormatFromRecord(d, url) ?? null : d.format ?? null,
     uploadedAt: d.uploadedAt instanceof Date ? d.uploadedAt.toISOString() : String(d.uploadedAt),
     uploadedBy: d.uploadedBy,
   }
@@ -57,8 +60,7 @@ export async function GET(request: NextRequest) {
     if (gate) throw gate
 
     const subjects = await getCollection('subjects')
-    const owned = role === 'student' ? { studentUsername: username } : professorOwnership(username)
-    const rows: { code: string }[] = await subjects.find({ branch, academicYear, semester, ...owned })
+    const rows: { code: string }[] = await subjects.find(materialSubjectScope(ctx.actor))
       .project({ code: 1 })
       .toArray()
     const codes = Array.from(new Set(rows.map((row) => row.code).filter(Boolean)))
@@ -77,7 +79,7 @@ export async function GET(request: NextRequest) {
       .sort({ uploadedAt: -1 })
       .limit(200)
       .toArray()
-    return NextResponse.json({ ok: true, materials: materials.map(toClient).filter((row) => row !== null), uploadsConfigured: materialUploadsConfigured() })
+    return NextResponse.json({ ok: true, materials: materials.map((row) => toClient(row, role === 'student')).filter((row) => row !== null), uploadsConfigured: materialUploadsConfigured() })
   } catch (err) {
     if (err instanceof HttpError) return errResponse(err)
     console.error('Materials read error.')
