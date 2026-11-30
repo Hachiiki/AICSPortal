@@ -21,7 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       _id: new ObjectId(parsedId.data), branch, kind: 'file', deletedAt: null,
       'term.academicYear': academicYear, 'term.semester': semester,
     })
-    if (!material) throw new HttpError(404, 'Material not found.')
+    if (!material || !material.subjectCode) throw new HttpError(404, 'Material not found.')
 
     const subjects = await getCollection('subjects')
     const enrollment = await subjects.findOne(

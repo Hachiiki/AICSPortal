@@ -1,4 +1,4 @@
-import { beforeEach, expect, mock, spyOn, test } from 'bun:test'
+import { beforeEach, expect, mock, test } from 'bun:test'
 import { computeStatus, type Task } from '../../src/lib/aics/tasks'
 import { persistAnnouncementMarks } from '../../src/lib/aics/announcements'
 import { requestPortalSignOut } from '../../src/lib/aics/use-student-data'
@@ -62,6 +62,11 @@ function request(method: string, body?: unknown, path = '/') {
   return Object.assign(req, { nextUrl: new URL(req.url) }) as any
 }
 
+beforeEach(() => {
+  collection.clear()
+  studentTasks = []
+})
+
 const materialId = '100000000000000000000125'
 const materialUrl = 'https://res.cloudinary.com/material-fixture/raw/upload/notes.txt'
 const materialRecord = {
@@ -78,7 +83,8 @@ test('the student materials list returns a portal URL and infers the format of o
     const result = await readMaterials(request('GET', undefined, '/api/materials'))
     expect(result.status).toBe(200)
     const body = await result.json()
-    expect(body.materials).toMatchObject([{ url: `/api/materials/${materialId}/file`, format: 'txt' }])
+    expect(body.materials).toHaveLength(1)
+    expect(body.materials[0]).toMatchObject({ url: `/api/materials/${materialId}/file`, format: 'txt' })
     expect(JSON.stringify(body)).not.toContain(materialUrl)
   } finally {
     actor.role = role
@@ -103,14 +109,21 @@ test('material bytes require an enrollment in the active branch and term and use
       return enrolled ? { _id: 'course' } : null
     },
   })
-  const upstream = spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Class notes', { headers: { 'Content-Type': 'application/octet-stream' } }))
+  const realFetch = globalThis.fetch
+  let upstreamCalls = 0
+  globalThis.fetch = async (url, options) => {
+    upstreamCalls++
+    expect(String(url)).toBe(materialUrl)
+    expect(options?.redirect).toBe('error')
+    return new Response('Class notes', { headers: { 'Content-Type': 'application/octet-stream' } })
+  }
   const getFile = () => readMaterialFile(request('GET'), { params: Promise.resolve({ id: materialId }) })
   try {
     expect((await getFile()).status).toBe(404)
-    expect(upstream).not.toHaveBeenCalled()
+    expect(upstreamCalls).toBe(0)
     enrolled = true
     const response = await getFile()
-    expect(upstream).toHaveBeenCalledWith(new URL(materialUrl), expect.objectContaining({ redirect: 'error' }))
+    expect(upstreamCalls).toBe(1)
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     expect(response.headers.get('Content-Disposition')).toContain('Class%20notes.txt')
@@ -118,13 +131,8 @@ test('material bytes require an enrollment in the active branch and term and use
     expect(await response.text()).toBe('Class notes')
   } finally {
     actor.role = role
-    upstream.mockRestore()
+    globalThis.fetch = realFetch
   }
-})
-
-beforeEach(() => {
-  collection.clear()
-  studentTasks = []
 })
 
 function paymentFixture(totalAssessment: number, amountPaid = 0) {

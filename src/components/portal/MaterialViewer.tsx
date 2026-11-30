@@ -1,17 +1,28 @@
 'use client'
 
-import dynamic from 'next/dynamic'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { ArrowLeft, Download, FileText, LoaderCircle } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { formatMaterialBytes, materialDownloadName, materialFilePath, materialFileType } from '@/lib/aics/material-files'
+import { cn } from '@/lib/utils'
+import type { MaterialPdfPreviewProps } from './MaterialPdfPreview'
 import type { MaterialItem } from './MaterialsTab'
+import styles from './material-viewer.module.css'
 
-const MaterialPdfPreview = dynamic(() => import('./MaterialPdfPreview'), {
-  ssr: false,
-  loading: () => <MaterialLoading />,
-})
+function LazyPdfPreview(props: MaterialPdfPreviewProps) {
+  const [Renderer, setRenderer] = useState<ComponentType<MaterialPdfPreviewProps> | null>(null)
+  const { onError } = props
+  useEffect(() => {
+    let active = true
+    void import('./MaterialPdfPreview').then(
+      ({ default: component }) => { if (active) setRenderer(() => component) },
+      () => { if (active) onError() },
+    )
+    return () => { active = false }
+  }, [onError])
+  return Renderer ? <Renderer {...props} /> : props.loading
+}
 
 function MaterialLoading() {
   return (
@@ -112,9 +123,8 @@ export function MaterialViewer({ material, subjectTitle, close, restoreFocus }: 
   const [attempt, setAttempt] = useState(0)
   const url = materialFilePath(material._id)
   const { preview } = materialFileType(material.format)
-  const meta = [subjectTitle ? `${material.subjectCode} · ${subjectTitle}` : material.subjectCode, material.format?.toUpperCase(), formatMaterialBytes(material.bytes)]
-    .filter(Boolean)
-    .join(' / ')
+  const subject = [material.subjectCode, subjectTitle].filter(Boolean).join(' · ')
+  const fileDetails = [material.format?.toUpperCase(), formatMaterialBytes(material.bytes)].filter(Boolean).join(' · ')
 
   useEffect(() => () => downloadRequest.current?.abort(), [])
 
@@ -148,6 +158,7 @@ export function MaterialViewer({ material, subjectTitle, close, restoreFocus }: 
   const showPreviewError = useCallback(() => setPreviewError(true), [])
 
   function retry() {
+    reader.current?.focus({ preventScroll: true })
     setPreviewError(false)
     setAttempt((value) => value + 1)
   }
@@ -158,35 +169,36 @@ export function MaterialViewer({ material, subjectTitle, close, restoreFocus }: 
         showCloseButton={false}
         onOpenAutoFocus={(event) => { event.preventDefault(); heading.current?.focus({ preventScroll: true }) }}
         onCloseAutoFocus={(event) => { event.preventDefault(); restoreFocus() }}
-        className="inset-0 z-[65] flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-surface p-0 text-ink motion-reduce:animate-none sm:max-w-none md:inset-auto md:top-1/2 md:left-1/2 md:h-[min(54rem,calc(100dvh-3rem))] md:w-[calc(100%-3rem)] md:max-w-5xl md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:border md:border-line"
+        className={cn(styles.dialog, 'inset-0 z-[65] flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-surface p-0 text-ink motion-reduce:animate-none sm:max-w-none')}
       >
-        <header className="shrink-0 border-b border-line bg-surface px-4 pt-[max(0.625rem,env(safe-area-inset-top))] md:px-6 md:pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <Button type="button" variant="ghost" className="-ml-2 h-11 px-2.5 text-muted-foreground" onClick={close} aria-label="Back to materials">
-              <ArrowLeft aria-hidden="true" /> Materials
-            </Button>
-            <Button type="button" variant="outline" className="h-11" aria-disabled={downloading} onClick={download}>
-              {downloading ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
-              {downloading ? 'Downloading…' : 'Download'}
-            </Button>
-          </div>
-          <div className="pb-3 pt-2 md:pb-4">
-            <DialogTitle ref={heading} tabIndex={-1} className="line-clamp-3 wrap-anywhere text-lg leading-snug font-semibold tracking-tight outline-none md:text-xl">
+        <header className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 border-b border-line bg-surface pt-[max(0.625rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-5 sm:pb-2.5">
+          <Button type="button" variant="ghost" className="col-start-1 row-start-1 -ml-2 h-11 px-2.5 text-muted-foreground" onClick={close} aria-label="Back to materials">
+            <ArrowLeft aria-hidden="true" /> Materials
+          </Button>
+          <div className="col-span-2 row-start-2 min-w-0 pt-2 pb-3 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:border-l sm:border-line sm:py-0 sm:pl-5">
+            <DialogTitle ref={heading} tabIndex={-1} title={material.title} className="line-clamp-3 wrap-anywhere text-lg leading-snug font-semibold tracking-tight outline-none sm:line-clamp-2">
               {material.title}
             </DialogTitle>
-            <DialogDescription className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">{meta}</DialogDescription>
+            <DialogDescription className="mt-1 flex items-baseline gap-2 text-xs leading-relaxed text-muted-foreground">
+              <span className="min-w-0 truncate" title={subject}>{subject}</span>
+              {fileDetails && <><span aria-hidden="true" className="text-muted-foreground/70">/</span><span className="shrink-0 whitespace-nowrap">{fileDetails}</span></>}
+            </DialogDescription>
             {downloadError && <p role="alert" className="mt-2 text-sm text-destructive">The file could not be downloaded. Try again.</p>}
           </div>
+          <Button type="button" variant="outline" className="col-start-2 row-start-1 h-11 justify-self-end sm:col-start-3" aria-disabled={downloading} onClick={download}>
+            {downloading ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+            {downloading ? 'Downloading…' : 'Download'}
+          </Button>
         </header>
 
         <div ref={reader} role="region" aria-label="File preview" tabIndex={0} className="flex min-h-0 flex-1 flex-col overflow-auto overscroll-contain bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link-strong">
           {previewError ? (
             <PreviewMessage title="Preview unavailable">
-              <p className="mt-1 text-sm text-muted-foreground">Try again or download the file to open it on your device.</p>
+              <p role="alert" className="mt-1 text-sm text-muted-foreground">The preview could not be loaded. Try again or download the file.</p>
               <Button type="button" variant="outline" className="mt-4 h-11" onClick={retry}>Try again</Button>
             </PreviewMessage>
           ) : preview === 'pdf' ? (
-            <MaterialPdfPreview key={attempt} url={url} reader={reader} onError={showPreviewError} loading={<MaterialLoading />} />
+            <LazyPdfPreview key={attempt} url={url} reader={reader} onError={showPreviewError} loading={<MaterialLoading />} />
           ) : preview === 'text' ? (
             <TextPreview key={attempt} url={url} onError={showPreviewError} />
           ) : preview === 'image' ? (

@@ -35,6 +35,7 @@ export function MaterialsTab({ student }: { student: Student }) {
   const [error, setError] = useState<string | null>(null)
   const [openMaterial, setOpenMaterial] = useState<MaterialItem | null>(null)
   const openButton = useRef<HTMLButtonElement>(null)
+  const materialsHeading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -72,7 +73,7 @@ export function MaterialsTab({ student }: { student: Student }) {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="sm:space-y-6">
       <div>
-        <h2 className="sr-only text-lg font-semibold text-slate-900 sm:not-sr-only">Materials</h2>
+        <h2 ref={materialsHeading} tabIndex={-1} className="sr-only text-lg font-semibold text-slate-900 sm:not-sr-only">Materials</h2>
         <p className="mt-0.5 hidden text-xs text-slate-500 sm:block">Files and links your teachers posted for this term</p>
       </div>
 
@@ -139,7 +140,7 @@ export function MaterialsTab({ student }: { student: Student }) {
           material={openMaterial}
           subjectTitle={currentSubjects.find((subject) => subject.code === openMaterial.subjectCode)?.title}
           close={() => setOpenMaterial(null)}
-          restoreFocus={() => openButton.current?.focus({ preventScroll: true })}
+          restoreFocus={() => (openButton.current?.isConnected ? openButton.current : materialsHeading.current)?.focus({ preventScroll: true })}
         />
       )}
     </motion.div>

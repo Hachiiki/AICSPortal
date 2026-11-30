@@ -1,0 +1,10 @@
+@media (min-width: 48rem) and (min-height: 34rem) {
+  .dialog {
+    inset: 50% auto auto 50%;
+    width: min(64rem, calc(100% - 3rem));
+    height: min(54rem, calc(100dvh - 3rem));
+    translate: -50% -50%;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+  }
+}
