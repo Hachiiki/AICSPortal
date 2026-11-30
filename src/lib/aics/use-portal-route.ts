@@ -28,7 +28,7 @@ export type AcademicsTab = 'grades' | 'subjects' | 'tasks' | 'materials'
 
 export type PortalRoute =
   | { view: 'login' }
-  | { view: 'dashboard'; branch: string; username: string; role: PortalRole; focus?: 'announcements' }
+  | { view: 'dashboard'; branch: string; username: string; role: PortalRole; focus?: 'announcements' | 'getting-started' }
   | { view: 'profile'; branch: string; username: string; role: PortalRole; focus?: 'profile' }
   | { view: 'academics'; branch: string; username: string; role: PortalRole; tab?: AcademicsTab; taskId?: string; subjectCode?: string }
   | { view: 'events'; branch: string; username: string; role: PortalRole }
@@ -141,7 +141,8 @@ export function parsePath(path: string): PortalRoute {
     if (parts[4] === 'help') {
       return { view: 'help', branch, username, role }
     }
-    return { view: 'dashboard', branch, username, role, ...(location.hash === '#announcements' ? { focus: 'announcements' as const } : {}) }
+    const focus = location.hash.slice(1)
+    return { view: 'dashboard', branch, username, role, ...(focus === 'announcements' || focus === 'getting-started' ? { focus } : {}) }
   }
   return { view: 'login' }
 }
@@ -152,7 +153,7 @@ export function routeToPath(route: PortalRoute): string {
     case 'login':
       return '/portal/login'
     case 'dashboard':
-      return `/portal/${encodeURIComponent(route.branch)}/${route.role}/${encodeURIComponent(route.username)}${route.focus ? '#announcements' : ''}`
+      return `/portal/${encodeURIComponent(route.branch)}/${route.role}/${encodeURIComponent(route.username)}${route.focus ? `#${route.focus}` : ''}`
     case 'profile':
       return `/portal/${encodeURIComponent(route.branch)}/${route.role}/${encodeURIComponent(route.username)}/profile${route.focus ? '#profile' : ''}`
     case 'academics': {
@@ -256,9 +257,9 @@ export function usePortalRoute() {
 
   const route = parsePath(path)
 
-  const navigate = useCallback((newRoute: PortalRoute) => {
+  const navigate = useCallback((newRoute: PortalRoute, { mainTransition }: { mainTransition?: 'focus' | 'scroll' } = {}) => {
     const newPath = routeToPath(newRoute)
-    window.history.pushState(newRoute, '', newPath)
+    window.history.pushState(mainTransition ? { ...newRoute, phoneNavigation: mainTransition } : newRoute, '', newPath)
     window.dispatchEvent(new Event('pushstate'))
   }, [])
 

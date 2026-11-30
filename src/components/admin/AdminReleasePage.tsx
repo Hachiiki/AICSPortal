@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Stamp, Check, Loader2, Inbox } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Student, View } from '@/lib/aics/types'
@@ -8,6 +8,8 @@ import type { PortalEvent } from '@/lib/aics/events'
 import type { Professor } from '@/lib/aics/professors'
 import type { Task } from '@/lib/aics/tasks'
 import type { NotificationInbox } from '@/lib/aics/notifications'
+import { StaffOnboardingVisit } from '@/components/onboarding/StudentOnboarding'
+import { Modal } from '../portal/Modal'
 import { PortalShell } from '../portal/PortalShell'
 import { EmptyState } from '../portal/EmptyState'
 
@@ -30,6 +32,10 @@ interface AdminReleasePageProps {
   inbox?: NotificationInbox
 }
 
+function termKey(group: PendingGroup): string {
+  return JSON.stringify([group.subjectCode, group.academicYear, group.semester])
+}
+
 function periodLabel(period: PendingGroup['period']): string {
   return period === 'prelim' ? 'Prelim' : period === 'midterm' ? 'Midterm' : 'Finals'
 }
@@ -39,11 +45,24 @@ export function AdminReleasePage({ student, onNavigate, onLogout, events, profes
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [confirmKey, setConfirmKey] = useState<string | null>(null)
+  const [batchConfirmation, setBatchConfirmation] = useState<{ key: string; groups: PendingGroup[] } | null>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const queueHeading = useRef<HTMLHeadingElement>(null)
   const [releasingKey, setReleasingKey] = useState<string | null>(null)
   const [hasPendingAuditExport, setHasPendingAuditExport] = useState(false)
   const [retryingAudit, setRetryingAudit] = useState(false)
 
   const branch = student.branch || 'commonwealth'
+  const byTerm = useMemo(() => {
+    const result = new Map<string, PendingGroup[]>()
+    for (const group of groups) {
+      const key = termKey(group)
+      const pending = result.get(key) ?? []
+      pending.push(group)
+      result.set(key, pending)
+    }
+    return result
+  }, [groups])
 
   const fetchGroups = useCallback(async () => {
     setLoading(true)
@@ -68,9 +87,9 @@ export function AdminReleasePage({ student, onNavigate, onLogout, events, profes
     fetchGroups()
   }, [fetchGroups])
 
-  const handleRelease = async (group: PendingGroup) => {
-    const key = `${group.subjectCode}|${group.academicYear}|${group.semester}|${group.period}`
-    if (confirmKey !== key) {
+  const handleRelease = async (group: PendingGroup, key: string, batch?: PendingGroup[]) => {
+    if (releasingKey || retryingAudit) return
+    if (!batch && confirmKey !== key) {
       setConfirmKey(key)
       return
     }
@@ -85,7 +104,7 @@ export function AdminReleasePage({ student, onNavigate, onLogout, events, profes
           subjectCode: group.subjectCode,
           academicYear: group.academicYear,
           semester: group.semester,
-          period: group.period,
+          ...(batch ? { periods: batch.map(({ period }) => period) } : { period: group.period }),
           performedBy: student.username,
         }),
       })
@@ -94,16 +113,24 @@ export function AdminReleasePage({ student, onNavigate, onLogout, events, profes
         if (data.auditWarning) {
           setHasPendingAuditExport(true)
           toast.warning(data.auditWarning)
-        } else {
+        }
+        if (batch && (data.skippedCount > 0 || data.modifiedCount === 0)) {
+          toast.warning('Some grades may have changed. Review the refreshed queue before trying again.')
+        } else if (!data.auditWarning) {
           toast.success(data.message || 'Grades released.')
         }
-        fetchGroups()
+        if (!batch) await fetchGroups()
       } else {
         toast.error(data.error || 'Failed to release grades.')
       }
     } catch {
-      toast.error('Network error. Please try again.')
+      toast.error(batch ? 'The release result could not be confirmed. Review the refreshed queue.' : 'Network error. Please try again.')
     } finally {
+      if (batch) {
+        await fetchGroups()
+        setBatchConfirmation(null)
+        requestAnimationFrame(() => queueHeading.current?.focus({ preventScroll: true }))
+      }
       setReleasingKey(null)
     }
   }
@@ -140,7 +167,8 @@ export function AdminReleasePage({ student, onNavigate, onLogout, events, profes
     >
       <main className="admin-page space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="admin-page-header">
-          <h1 className="admin-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Release Queue</h1>
+          <h1 ref={queueHeading} tabIndex={-1} data-tour="admin-release" className="admin-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Release Queue</h1>
+          <StaffOnboardingVisit dimension="release" />
           <p className="text-sm text-slate-500 mt-1">
             Submitted grade periods awaiting release. Released grades become visible to students.
           </p>
@@ -195,7 +223,11 @@ export function AdminReleasePage({ student, onNavigate, onLogout, events, profes
                 </thead>
                 <tbody role="rowgroup">
                   {groups.map((group) => {
-                    const key = `${group.subjectCode}|${group.academicYear}|${group.semester}|${group.period}`
+                    const term = termKey(group)
+                    const key = `${term}|${group.period}`
+                    const pending = byTerm.get(term)
+                    const batch = pending && pending.length > 1 && pending[0] === group && group.academicYear.trim() && group.semester.trim() ? pending : undefined
+                    const batchKey = `${term}|${batch?.map(({ period }) => period).sort().join(',') ?? ''}`
                     const confirming = confirmKey === key
                     const releasing = releasingKey === key
                     return (
@@ -221,25 +253,38 @@ export function AdminReleasePage({ student, onNavigate, onLogout, events, profes
                           </span>
                         </td>
                         <td role="cell" className="admin-cell-actions px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleRelease(group)}
-                            disabled={releasing || retryingAudit}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-60 ${
-                              confirming
-                                ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                                : 'bg-[#153357] text-white hover:bg-[#0f2744]'
-                            }`}
-                          >
-                            {releasing ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : confirming ? (
-                              <Check className="w-3.5 h-3.5" />
-                            ) : (
-                              <Stamp className="w-3.5 h-3.5" />
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleRelease(group, key)}
+                              disabled={releasingKey !== null || retryingAudit}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-60 ${
+                                confirming
+                                  ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                                  : 'bg-[#153357] text-white hover:bg-[#0f2744]'
+                              }`}
+                            >
+                              {releasing ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : confirming ? (
+                                <Check className="w-3.5 h-3.5" />
+                              ) : (
+                                <Stamp className="w-3.5 h-3.5" />
+                              )}
+                              {releasing ? 'Releasing...' : confirming ? `Confirm release (${group.count})` : 'Release'}
+                            </button>
+                            {batch && (
+                              <button
+                                type="button"
+                                aria-label={`Release all ${batch.length} periods for ${group.subjectCode}, ${group.academicYear}, ${group.semester}`}
+                                onClick={() => { setConfirmKey(null); setBatchConfirmation({ key: batchKey, groups: batch }) }}
+                                disabled={releasingKey !== null || retryingAudit}
+                                className="min-h-11 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-link hover:bg-surface-2 disabled:opacity-60"
+                              >
+                                Release all {batch.length} periods
+                              </button>
                             )}
-                            {releasing ? 'Releasing...' : confirming ? `Confirm release (${group.count})` : 'Release'}
-                          </button>
+                          </div>
                         </td>
                       </tr>
                     )
@@ -250,6 +295,27 @@ export function AdminReleasePage({ student, onNavigate, onLogout, events, profes
           </div>
         )}
       </main>
+      {batchConfirmation && (
+        <Modal
+          title="Release submitted periods?"
+          description={`${batchConfirmation.groups[0].subjectCode} · ${batchConfirmation.groups[0].academicYear} · ${batchConfirmation.groups[0].semester}`}
+          onClose={() => { if (!releasingKey) setBatchConfirmation(null) }}
+          initialFocusRef={cancelButton}
+          mobileScrollable
+          footer={<>
+            <button ref={cancelButton} type="button" className="min-h-11 rounded-lg border border-line px-3 text-sm font-medium" aria-disabled={!!releasingKey} onClick={() => { if (!releasingKey) setBatchConfirmation(null) }}>Cancel</button>
+            <button type="button" className="min-h-11 rounded-lg bg-[#153357] px-3 text-sm font-semibold text-white aria-disabled:opacity-60" aria-disabled={!!releasingKey}
+              onClick={() => void handleRelease(batchConfirmation.groups[0], batchConfirmation.key, batchConfirmation.groups)}>
+              {releasingKey ? 'Releasing…' : 'Confirm release'}
+            </button>
+          </>}
+        >
+          <p className="text-sm text-muted-fg">Students will be able to see the released grades. Only the submitted periods shown below are included.</p>
+          <ul className="space-y-2 text-sm">
+            {batchConfirmation.groups.map(({ period, count }) => <li key={period} className="flex flex-wrap justify-between gap-2"><span>{periodLabel(period)}</span><span>{count} {count === 1 ? 'student' : 'students'}</span></li>)}
+          </ul>
+        </Modal>
+      )}
     </PortalShell>
   )
 }

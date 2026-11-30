@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { StudentOnboardingClient, shouldWelcomeStudent, getStudentTourUpdate } from './student-client'
+import { StudentOnboardingClient, shouldWelcomeStudent, getOnboardingTourUpdate } from './student-client'
 import { onboardingPreferences } from './preferences'
 
 const values = { password: false, profile: false, photo: false, tour: false, announcements: false }
@@ -8,19 +8,19 @@ const response = (extra = {}) => Response.json({ ok: true, role: 'student', vers
 describe('student tour updates', () => {
   const returning = { status: 'ready' as const, values: { ...values, tour: true }, persisted: true, preferences: onboardingPreferences({ welcomeSeen: true }) }
   it('offers a major update to returning students while preserving completion', () => {
-    expect(getStudentTourUpdate(returning, { version: 2, majorVersion: 2 })).toEqual({ version: 2, pending: true, visible: true })
+    expect(getOnboardingTourUpdate(returning, 'student', { version: 2, majorVersion: 2 })).toEqual({ version: 2, pending: true, visible: true })
     expect(returning.values.tour).toBe(true)
   })
   it('keeps minor revisions silent and gives fresh students only their welcome', () => {
-    expect(getStudentTourUpdate(returning, { version: 2, majorVersion: 1 }).pending).toBe(false)
-    expect(getStudentTourUpdate({ ...returning, values, preferences: onboardingPreferences(null, 2) }, { version: 2, majorVersion: 2 }).visible).toBe(false)
+    expect(getOnboardingTourUpdate(returning, 'student', { version: 2, majorVersion: 1 }).pending).toBe(false)
+    expect(getOnboardingTourUpdate({ ...returning, values, preferences: onboardingPreferences(null, 2) }, 'student', { version: 2, majorVersion: 2 }).visible).toBe(false)
   })
   it('clears the dot on read, persists dismissal, and offers a subsequent major revision', () => {
     const read = { ...returning, preferences: onboardingPreferences({ welcomeSeen: true, tourNoticeReadVersion: 2 }) }
-    expect(getStudentTourUpdate(read, { version: 2, majorVersion: 2 })).toEqual({ version: 2, pending: false, visible: true })
+    expect(getOnboardingTourUpdate(read, 'student', { version: 2, majorVersion: 2 })).toEqual({ version: 2, pending: false, visible: true })
     const dismissed = { ...read, preferences: onboardingPreferences({ welcomeSeen: true, tourNoticeReadVersion: 2, tourNoticeDismissedVersion: 2 }) }
-    expect(getStudentTourUpdate(dismissed, { version: 2, majorVersion: 2 }).visible).toBe(false)
-    expect(getStudentTourUpdate(dismissed, { version: 3, majorVersion: 3 }).pending).toBe(true)
+    expect(getOnboardingTourUpdate(dismissed, 'student', { version: 2, majorVersion: 2 }).visible).toBe(false)
+    expect(getOnboardingTourUpdate(dismissed, 'student', { version: 3, majorVersion: 3 }).pending).toBe(true)
   })
 })
 
@@ -118,5 +118,31 @@ describe('student onboarding journey through its state API', () => {
     await client.update({}, { checklistDismissed: false })
     expect(client.getSnapshot().values.profile).toBe(true)
     expect(client.getSnapshot().preferences.checklistDismissed).toBe(false)
+  })
+})
+
+
+describe('staff onboarding isolation', () => {
+  it('loads and saves only the current role’s own tour completion', async () => {
+    const facultyValues = { password: false, profile: false, roster: true, gradebook: false, announcements: false, facultyTour: false }
+    const written: unknown[] = []
+    const client = new StudentOnboardingClient(async (_url, init) => {
+      if (init?.body) written.push(JSON.parse(String(init.body)))
+      return response({ role: 'faculty', version: 2, values: facultyValues })
+    }, 'faculty')
+    await client.load()
+    expect(client.getSnapshot().values.roster).toBe(true)
+    expect(shouldWelcomeStudent(client.getSnapshot(), true, 'faculty')).toBe(true)
+    await client.update({ facultyTour: true, tour: true, adminTour: true })
+    expect(written).toEqual([{ updates: { facultyTour: true }, preferences: {} }])
+    expect(shouldWelcomeStudent(client.getSnapshot(), true, 'faculty')).toBe(false)
+    expect(getOnboardingTourUpdate(client.getSnapshot(), 'faculty', { version: 2, majorVersion: 2 }).pending).toBe(true)
+    expect(getOnboardingTourUpdate(client.getSnapshot(), 'admin', { version: 2, majorVersion: 2 }).pending).toBe(false)
+  })
+
+  it('ignores a response from another role even when its version matches', async () => {
+    const client = new StudentOnboardingClient(async () => response({ role: 'faculty', version: 2 }), 'admin')
+    await client.load()
+    expect(client.getSnapshot().status).toBe('unavailable')
   })
 })

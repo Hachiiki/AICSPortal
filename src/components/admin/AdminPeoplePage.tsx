@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { getInitials } from '@/lib/aics/format'
+import { StaffOnboardingVisit } from '@/components/onboarding/StudentOnboarding'
 import { PortalShell } from '../portal/PortalShell'
 import { SelectMenu } from '../ui/select-menu'
 import type { AdminPageProps } from './admin-props'
@@ -280,7 +281,8 @@ export function AdminPeoplePage({ student, onNavigate, onLogout, events, profess
       <main className="admin-page space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="admin-page-header flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="admin-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Students &amp; Faculty</h1>
+            <h1 data-tour="admin-directory" className="admin-page-title text-2xl font-bold tracking-tight text-balance text-slate-900">Students &amp; Faculty</h1>
+            <StaffOnboardingVisit dimension="directory" />
             <p className="text-sm text-slate-500 mt-1">
               Every account across every branch — read-only directory for lookups and audits.
             </p>

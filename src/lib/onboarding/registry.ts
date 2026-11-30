@@ -44,6 +44,12 @@ export interface OnboardingRoleSpec {
 /** Step completion map keyed by dimension key. */
 export type OnboardingValues = Record<string, boolean>
 
+export const ONBOARDING_TOUR_KEY = {
+  student: 'tour',
+  faculty: 'facultyTour',
+  admin: 'adminTour',
+} as const satisfies Record<Role, string>
+
 export const ONBOARDING_REGISTRY: Readonly<Record<Role, OnboardingRoleSpec>> = {
   student: {
     version: 1,
@@ -58,20 +64,24 @@ export const ONBOARDING_REGISTRY: Readonly<Record<Role, OnboardingRoleSpec>> = {
     ],
   },
   faculty: {
-    version: 1,
+    version: 2,
+    tourRevision: { version: 1, majorVersion: 1 },
     dimensions: [
       { key: 'password', label: 'Change your demo password' },
       { key: 'profile', label: 'Review your profile' },
-      { key: 'roster', label: 'Open My Students' },
+      { key: 'roster', label: 'Open My Classes' },
+      { key: ONBOARDING_TOUR_KEY.faculty, label: 'Finish the faculty tour' },
       { key: 'gradebook', label: 'Open grade encoding' },
       { key: 'announcements', label: 'Check the announcements board' },
     ],
   },
   admin: {
-    version: 1,
+    version: 2,
+    tourRevision: { version: 1, majorVersion: 1 },
     dimensions: [
       { key: 'password', label: 'Change your demo password' },
       { key: 'directory', label: 'Open the people directory' },
+      { key: ONBOARDING_TOUR_KEY.admin, label: 'Finish the admin tour' },
       { key: 'stats', label: 'Review the dashboard stats' },
       { key: 'release', label: 'Check the grade release queue' },
       { key: 'announcements', label: 'Check the announcements board' },

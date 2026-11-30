@@ -22,4 +22,4 @@ Bad: one indirection layer when reading a route; relations add memoized DB reads
 
 ## Status
 
-Accepted. Landed on `main-full-dev` (stages 0 through 4, 2026-10-21/22, commits b897b56 through the C4 series). Porting to `main` is a post-Phase-5 owner decision per the phase-3 plan section 11: module files only, no `*.test.ts` files.
+Accepted. Landed on `main-full-dev` (stages 0 through 4, 2026-10-21/22, commits b897b56 through the C4 series). The production port landed in [PR #81](https://github.com/Hachiiki/AICSPortal/pull/81). [PR #89](https://github.com/Hachiiki/AICSPortal/pull/89) subsequently ported the focused authorization regression tests.

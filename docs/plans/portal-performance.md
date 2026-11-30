@@ -18,7 +18,7 @@
 
 ## Index rollout
 
-Run `node scripts/apply-performance-indexes.mjs` from the dev checkout with `MONGODB_URI` and `MONGODB_DB` injected for the intended database. The migration adds five non-unique indexes and can be run again. Roll out the indexes before enabling the new query paths in production. The production release process ports runtime changes to `main` and keeps the migration on the dev branch.
+Run `node scripts/apply-performance-indexes.mjs` from the dev checkout with `MONGODB_URI` and `MONGODB_DB` injected for the intended database. The migration adds five non-unique indexes and can be run again. The original rollout called for applying the indexes first. [The production release](https://github.com/Hachiiki/AICSPortal/pull/120) verified the new query paths with the existing indexes and allows the five new indexes to roll out independently. The repository records local execution. Production Atlas confirmation is an operator check. The production release process ports runtime changes to `main` and keeps the migration on the dev branch.
 
 ## Comparison method
 

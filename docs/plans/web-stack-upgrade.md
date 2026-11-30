@@ -9,3 +9,7 @@ Upgrade each direct dependency to the latest stable version supported by the res
 5. Test the latest compatible compiler, linter, test tooling, and Node LTS. Verify lint, typecheck, the production build, authorization and other existing tests, and Vercel Preview.
 
 Use this branch and draft PR for the full upgrade. After verification, merge into `main-full-dev` and sync the local development branch where possible.
+
+## Follow-up verification
+
+The development closeout ran the production build against a disposable MongoDB database. The browser verified grade submission and release, uploaded an announcement JPEG through the application endpoint, read the returned WebP as a student, and downloaded a PDF with a valid file signature. [Verification record](docs-closeout.md#verification-recorded-on-2026-11-30)

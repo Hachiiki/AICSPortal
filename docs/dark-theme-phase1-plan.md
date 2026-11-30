@@ -1,5 +1,8 @@
 # AICS Portal — Dark Theme Phase 1: Audit & Implementation Plan
 
+
+**Current status.** Theme controls and palette support shipped in [PR #93](https://github.com/Hachiiki/AICSPortal/pull/93). The current token tables are in [Dark theme tokens](dark-theme-tokens.md). The implementation plan below preserves the original gates and design. The release evidence covers Chromium.
+
 **Date:** 2026-10-24 · **Branch audited:** `main-full-dev` @ `d999d67` (remote-verified)
 **Scope:** Planning only — zero application code changed during this audit.
 **Method:** Full repo inspection + an empirical Tailwind v4 compile probe (v4.3.3, the project's actual version) run with the project's own dependencies from scratch files outside the repo.

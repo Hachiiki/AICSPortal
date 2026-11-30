@@ -47,6 +47,7 @@ const SAMPLES: Record<ResourceKind, AuthzResource> = {
   'notification.outbox': { kind: 'notification.outbox' },
   'notification.send': { kind: 'notification.send', sectionKeys: ['CS 101|2026-2027|1st Sem'] },
   'notification.cleanup': { kind: 'notification.cleanup' },
+  'admin.moderation': { kind: 'admin.moderation' },
   'admin.directory': { kind: 'admin.directory' },
   'admin.stats': { kind: 'admin.stats' },
   'admin.enrollment': { kind: 'admin.enrollment' },
